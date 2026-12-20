@@ -90,6 +90,7 @@ ptmweave depends on none of these, and none imports it. They share only the file
 | **ptmweave** | builds the network |
 | [KinOpt](https://github.com/bibymaths/KinOpt) / [TFOpt](https://github.com/bibymaths/TFOpt) | weight it |
 | [phoskintime](https://github.com/bibymaths/phoskintime) | models it |
+| [phoskintime-ude](https://github.com/bibymaths/phoskintime-ude) | finds what a fitted model misses, with its parameters frozen |
 | [phoskintime-vis](https://github.com/BioVisForge/phoskintime-vis) | shows it |
 | [phoskintime-models](https://github.com/bibymaths/phoskintime-models) | keeps fitted results |
 
