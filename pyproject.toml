@@ -46,7 +46,7 @@ dev = ["pytest"]
 [dependency-groups]
 docs = [
     "mkdocstrings-python==2.0.11",  # API reference from the docstrings (read statically, nothing imported)
-    "zensical==0.1.6",
+    "zensical==0.1.7",
 ]      # documentation site only; not needed to use the package
 
 [project.scripts]
