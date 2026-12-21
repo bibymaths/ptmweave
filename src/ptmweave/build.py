@@ -232,6 +232,7 @@ def build(entities, sources: list[str] | None = None, *, min_evidence: str | Non
         meta["no_redistribution"] = flags.get("no_redistribution", meta["redistribution"] in ("no", "unknown"))
         if opts:
             meta["options"] = opts
+        meta.update(e.attrs.get("provenance", {}))       # e.g. the tool that scored a predicting source
         if e.attrs.get("dropped"):
             meta["rows_not_used"] = group_reasons(e.attrs["dropped"])
         if e.attrs.get("complexes"):

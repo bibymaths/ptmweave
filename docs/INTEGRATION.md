@@ -79,16 +79,14 @@ record does not accept non-commercial share-alike data.
 
 ## ptmlink
 
-**I-1. `kinase_library` through `ptmlink.score`.** Accepted in principle, **not applied**. ptmweave waits for ptmlink
-to report two checks: that the package's `predict(...)` gives the values of `.score`/`.percentile`, and that
-`get_kinase_list` equals ptmlink's canonical sets. When they are reported:
+**I-1. `kinase_library` through `ptmlink.score`. Applied in ptmweave** (2026-12-21), after ptmlink reported its two
+checks. ptmlink's edges are used as they arrive (`source_db = "kinase_library"`, one per kinase and site), a kinase
+without an accession is resolved here by gene name, and `sources.kinase_library` records ptmlink's version and commit
+and the Kinase Library sha256. Still open: ptmlink is not on PyPI, so ptmweave names it in no extra and CI skips the
+scoring tests.
 
-- the `kinase-library` import and its pins go, and with them the Python ≤ 3.13 limit;
-- ptmlink writes `source_db = "kinase_library"` and one edge per (kinase, site); ptmweave checks this and does not
-  rewrite or deduplicate the edges;
-- ptmweave resolves a kinase with no accession by its gene name, with its own resolver, and counts what fails;
-- `sources.kinase_library` records ptmlink's version and commit and the Kinase Library sha256. Format v1 already
-  allows extra keys in a source entry (tested).
+ptmlink's `score_kind` edge column is checked and not kept: ptmweave records `score_kind` per source in the manifest, so
+format v1 keeps its columns.
 
 **I-2. Network context and the expression gate (ptmlink v0.2).** Plan only:
 [proposals/ptmlink-context](proposals/ptmlink-context.md).

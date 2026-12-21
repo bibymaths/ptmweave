@@ -6,7 +6,8 @@ warns (`NonCommercialWarning`) and marks the network non-commercial in the manif
 | | |
 |---|---|
 | Homepage | <https://github.com/TheKinaseLibrary/kinase-library> |
-| Package | `kinase-library` on PyPI, <https://pypi.org/project/kinase-library/> (1.8.0, uploaded 2026-09-03) |
+| Data | the `databases/` folder of `kinase-library` 1.8.0 on PyPI, <https://pypi.org/project/kinase-library/> (uploaded 2026-09-03) |
+| Scored by | [ptmlink](https://github.com/bibymaths/ptmlink) |
 | Kind | edges (`enzyme->site`, predicted) |
 | Licence | CC BY-NC-SA 3.0 |
 | Checked | 2026-12-20 |
@@ -29,30 +30,30 @@ read on 2026-12-20. Non-commercial and share-alike: a network that contains thes
 Commercial terms are offered on kinase-library.phosphosite.org, but that page sits behind a login and could not be
 read. This is not legal advice.
 
-## How it is "fetched"
+## Install and fetch
 
-There is no download. The matrices and the reference phosphoproteome ship inside the package, and scoring runs
-offline. The package is **not** a ptmweave dependency or extra: it requires Python >=3.10,<3.14 and pins old releases
-of numpy (~=1.26.4), pandas (~=2.2.3), pyarrow (~=18.0.0) and others, which would hold back ptmweave's lock. Install it
-yourself in a Python 3.11-3.13 environment:
+Scoring is ptmlink's. It is not a ptmweave dependency; its only runtime dependency is `pyarrow`, and it runs on
+Python 3.11 and newer. ptmlink is not on PyPI yet, so build it from a checkout (needs Rust):
 
 ```bash
-pip install ptmweave kinase-library
+git clone https://github.com/bibymaths/ptmlink && pip install ./ptmlink/ptmlink-py    # or: pip install ptmlink, once released
 ptmweave fetch kinase_library
 ```
 
-`ptmweave fetch kinase_library` imports the package (or fails with the install hint), writes
-`kinase_library.json` (package, installed version, licence, PyPI URL
-`https://pypi.org/project/kinase-library/<version>/`) to the cache folder and records it in `provenance.json` with
-the version. `read` uses the version installed at that time as `db_version`.
+`ptmweave fetch kinase_library` calls `ptmlink.fetch(version="1.8.0")`, which downloads the package's source
+distribution from PyPI (about 70 MB), checks its sha256 and keeps only `databases/` in your cache. The package is never
+installed or imported. With an installed copy, nothing is downloaded:
+`ptmweave fetch kinase_library -o from_installed=/path/to/kinase_library`. Its sha256 is then recorded as null.
+
+`sources.kinase_library` in the manifest records `version` (of the Kinase Library), `ptmlink_version`,
+`ptmlink_commit`, `kinase_library_sha256` and `parity_library_verified`.
 
 ## How rows map to format v1
 
-For each input site that is phospho on S, T or Y, and whose protein has a canonical sequence in the UniProt mapping
-table, ptmweave cuts a 15-mer from that sequence: 7 residues, the acceptor, 7 residues, with `_` past the termini
-(the package's own convention in `utils.sequence_to_substrate`). S/T sites are scored with
-`PhosphoProteomics(df, seq_col="Sequence").predict(metric="percentile", kin_type="ser_thr")`, Y sites with
-`kin_type="tyrosine"`, over the package's canonical kinase list (`get_kinase_list`).
+For each input site that is phospho on S, T or Y, and whose protein has a canonical sequence in the mapping table,
+`ptmlink.score` cuts the 15-mer and scores it against the canonical Ser/Thr or tyrosine matrices. ptmlink's edges are
+taken as they are: one per (kinase, site), the matrix with the highest percentile. ptmweave checks that they have
+`source_db = "kinase_library"` and no repeated pair, and refuses them otherwise.
 
 | column | value |
 |---|---|
@@ -60,10 +61,10 @@ table, ptmweave cuts a 15-mer from that sequence: 7 residues, the acceptor, 7 re
 | `target_id` | the site id, e.g. `P04637-S-15-phospho` |
 | `edge_type` | `enzyme->site` |
 | `sign` | `+1` |
-| `score` | the kinase's percentile for the site, 0-100 (`{KINASE}_percentile`) |
+| `score` | the kinase's percentile for the site, 0-100 (`score_kind = "percentile"`) |
 | `evidence_class` | `predicted` |
-| `reference` | none |
-| `db_version` | the installed package version |
+| `reference` | the two Kinase Library papers (`doi:…`) |
+| `db_version` | the Kinase Library version (null for a folder without version metadata) |
 | `licence` | `CC BY-NC-SA 3.0` |
 
 An edge is kept when the percentile is at least `min_percentile` (default **90**, the package's own default
@@ -74,13 +75,9 @@ and filter with `min_score={"kinase_library": ...}`.
 
 ### Kinase names to UniProt
 
-The package's matrices are named by `MATRIX_NAME` (e.g. `AAK1`). Its table
-`databases/kinase_data/kinome_information.tsv` (read through `kinase_library.get_kinome_info()`) has one row per
-matrix with the columns `MATRIX_NAME, KINASE, GENE_NAME, TYPE, SUBTYPE, FAMILY, UNIPROT_ID, UNIPROT_ENTRY_NAME,
-PDB_ID, KL_LIBRARY, DUAL_SPECIFICITY, DISPLAY_NAME`. In 1.8.0 it has 404 rows (311 ser_thr, 93 tyrosine), every
-matrix has a row and every row a single canonical accession (no isoforms). ptmweave resolves `UNIPROT_ID` with the
-UniProt mapping table, falling back to `GENE_NAME`. Four accessions have two matrices (a ser_thr and a tyrosine one);
-a site is scored by one type only, and if two matrices of one kinase hit a site, the higher percentile is kept.
+The accession is the one in the library's kinome table. In 1.8.0 every one of its 404 matrices has an accession. Where a
+matrix has none, ptmlink gives no edge, and ptmweave resolves the kinase by its gene name with its own resolver; what
+it cannot resolve is counted.
 
 ## Rows not used
 
@@ -88,9 +85,9 @@ Counted by reason in the manifest (`sources.kinase_library.rows_not_used`), neve
 
 - `site: not a phosphosite`, `site: residue is not S, T or Y`;
 - `site: no canonical sequence for its protein`, `site: residue does not match the canonical sequence`;
-- `site: rejected by kinase_library (invalid substrate)` (the package's `omited_entries`, e.g. a `U` in the window);
-- `kinase: matrix not mapped to UniProt (<reason>)`: one per kinase that passed the threshold for some site but
-  whose accession and gene the mapping table does not know.
+- `site: not on the canonical isoform`, and `site: <ptmlink reason code>` for any other refusal of ptmlink's;
+- `kinase: matrix not mapped to UniProt (<reason>)`: a kinase without an accession whose gene name the mapping table
+  cannot resolve.
 
 ## Known limits
 
@@ -100,12 +97,12 @@ Counted by reason in the manifest (`sources.kinase_library.rows_not_used`), neve
   predicted kinases of the input sites, nothing further.
 - Sites on non-canonical isoforms are not mapped (see identifier resolution) and so not scored.
 - Phospho-priming (`pp=True`) is not used: neighbouring phosphosites are scored as unmodified residues.
-- Scoring loads the package's reference phosphoproteome at import, which takes a while and some memory.
+- ptmlink reproduces the package's batch scores; cells that fall half-way at the third decimal can differ by 0.001
+  (ptmlink's `docs/method.md`).
 
-## What was not run
+## What was run
 
-The tests run on a fake `kinase_library` module injected into `sys.modules`, which copies only the calls ptmweave
-makes, with invented kinases and percentiles; the real package was not installed (it cannot install on the
-development environment's Python 3.14) and no real scoring was run. The API was checked by reading the 1.8.0 sdist
-source (`objects/phosphoproteomics.py`, `utils/utils.py`, `modules/data.py`). The live test
-(`uv run pytest -m live tests/test_kinase_library.py`) needs the package and the network (for UniProt), and was not run.
+The tests score an **invented** library through ptmlink's API; CI skips them until ptmlink is on PyPI. On 2026-12-21,
+with ptmlink 0.1.0 (commit `604dc15`): the live test passed, and on 18 real input sites the connector gave the same 843
+(kinase, site) pairs with the same percentiles as ptmweave 0.1.0's connector with `kinase-library` 1.8.0. No kinase
+without an accession occurs in the real library, so that path is tested on invented data only.

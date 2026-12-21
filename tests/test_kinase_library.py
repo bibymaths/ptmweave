@@ -1,201 +1,169 @@
-"""Kinase Library connector, on a FAKE ``kinase_library`` module (the real package cannot install in the dev
-environment). The fake copies only the parts of the package API the connector calls -- ``get_kinome_info``,
-``get_kinase_list``, ``PhosphoProteomics(...)``, ``.omited_entries``, ``.predict(...)`` and its ``{KIN}_percentile``
-columns -- with invented matrices named after the invented proteins of the uniprot fixture."""
-import json
+"""Kinase Library connector, through ptmlink's real Python API on an invented library (tests/fixtures/kinase_library).
+No Kinase Library value is used. ptmlink is not on PyPI yet: without it, the tests that score are skipped."""
+import shutil
 import sys
-import types
 
 import pandas as pd
 import pytest
 
 import ptmweave as pw
 from ptmweave.build import NonCommercialWarning, build
-from ptmweave.cache import Cache
+from ptmweave.cache import Cache, OfflineError
 from ptmweave.connectors import kinase_library as klc
-from ptmweave.connectors import uniprot
 from ptmweave.ids import Resolver
 
-from .helpers import FIXTURES, seed_uniprot
+from .helpers import FIXTURES
 
-# matrix name, gene, UniProt id, type -- all invented. KINA2 is a second matrix of KINA (dedup); NOPEK's accession is
-# not in the mapping table; REGDY is REGD's tyrosine matrix; GHOST has a matrix but no kinome_information row.
-KINOME = [("KINA", "KINA", "Q9ZZA1", "ser_thr"), ("KINA2", "KINA", "Q9ZZA1", "ser_thr"),
-          ("REGD", "REGD", "Q9ZZD4", "ser_thr"), ("NOPEK", "NOPEK", "Q9ZZZ9", "ser_thr"),
-          ("REGDY", "REGD", "Q9ZZD4", "tyrosine")]
-MATRICES = {"ser_thr": ["KINA", "KINA2", "REGD", "NOPEK", "GHOST"], "tyrosine": ["REGDY"]}
-
-# invented percentiles, by (matrix, 15-mer as the connector builds it); everything else scores 10
-SUBB = "MPSLLKRSEEHTGGYDDLSTPQK"
-KINA_SEQ = "MASTKLLSPEGRRTSAYKKV"
-PCT = {
-    ("KINA", klc.window(SUBB, 8)): 97.5, ("KINA2", klc.window(SUBB, 8)): 92.0,
-    ("REGD", klc.window(SUBB, 8)): 91.0, ("REGD", klc.window(SUBB, 12)): 89.9,
-    ("NOPEK", klc.window(SUBB, 8)): 99.0, ("GHOST", klc.window(SUBB, 8)): 95.0,
-    ("REGD", klc.window(KINA_SEQ, 15)): 93.0, ("REGDY", klc.window(SUBB, 15)): 96.0,
-}
-VALID = set("PGACSTVILMFYWHKRQNDEstyXx-_*")
+LIBRARY = FIXTURES / "kinase_library/databases"
+SITES = ["Q9ZZB2-S-8-phospho", "Q9ZZB2-Y-15-phospho"]
+pytestmark = pytest.mark.filterwarnings("ignore::UserWarning:ptmweave.connectors.kinase_library")
 
 
-class FakePhosphoProteomics:
-    def __init__(self, data, seq_col=None, pad=False, pp=False, drop_invalid_subs=True, new_seq_phos_res_cols=True,
-                 suppress_warnings=False):
-        seq_col = seq_col or "Sequence"
-        ok = data[seq_col].map(lambda s: isinstance(s, str) and set(s) <= VALID and len(s) % 2 == 1
-                               and s[len(s) // 2] in "SsTtYy")
-        self.omited_entries = data[~ok]
-        kept = data[ok].rename(columns={"Sequence": "ORIGINAL_Sequence"})
-        subs = data.loc[ok, seq_col].map(lambda s: s[:7].upper() + s[7].lower() + s[8:].upper())
-        kept["phos_res"] = subs.str[7]
-        kept["Sequence"] = subs
-        self.data = kept
-
-    def predict(self, metric=("score", "percentile"), kin_type=None, kinases=None, values_only=False, **kw):
-        assert metric == "percentile"
-        assert set(kinases) <= set(MATRICES[kin_type])
-        acceptors = {"ser_thr": "st", "tyrosine": "y"}[kin_type]
-        data = self.data[self.data["phos_res"].isin(list(acceptors))]
-        out = data.copy()
-        for kin in kinases:
-            pct = [PCT.get((kin, s[:7] + s[7].upper() + s[8:]), 10.0) for s in data["Sequence"]]
-            out[f"{kin}_percentile"] = pct
-            out[f"{kin}_percentile_rank"] = 1
-        return out
+def table(genes=("FAKA", "FAKB", "FAKC", "FAKY1", "FAKY2")) -> pd.DataFrame:
+    """The invented proteins of the uniprot fixture, plus the invented kinases of the library."""
+    base = pd.read_csv(FIXTURES / "uniprot/uniprot_human_reviewed.tsv", sep="\t", dtype=str)
+    base.columns = ["uniprot", "entry_name", "gene", "synonyms", "sequence"]
+    kinases = pd.DataFrame({"uniprot": [f"Q0FAK{i}" for i in range(1, 6)], "gene": list(genes)})
+    return pd.concat([base, kinases], ignore_index=True)
 
 
 @pytest.fixture
-def fake_kl(monkeypatch):
-    mod = types.ModuleType("kinase_library")
-    mod.__version__ = "9.9.9-fake"
-    mod.PhosphoProteomics = FakePhosphoProteomics
-    mod.get_kinase_list = lambda kin_type, family=None, subtype=None, non_canonical=False: list(MATRICES[kin_type])
-
-    def get_kinome_info(kin_type=None, columns=None):
-        df = pd.DataFrame(KINOME, columns=["MATRIX_NAME", "GENE_NAME", "UNIPROT_ID", "TYPE"])
-        if kin_type is not None:
-            df = df[df["TYPE"] == kin_type]
-        return df[columns] if columns is not None else df
-
-    mod.get_kinome_info = get_kinome_info
-    monkeypatch.setitem(sys.modules, "kinase_library", mod)
-    return mod
+def resolver():
+    return Resolver.from_table(table())
 
 
 @pytest.fixture
-def cache(tmp_path):
+def ptmlink():
+    return pytest.importorskip("ptmlink")
+
+
+@pytest.fixture
+def cache(tmp_path, ptmlink):
     c = Cache(tmp_path / "cache", offline=True)
-    seed_uniprot(c)
+    klc.fetch(c, from_installed=str(LIBRARY))
     return c
 
 
-@pytest.fixture
-def resolver(cache):
-    return Resolver.from_table(uniprot.read(cache))
+def test_edges_are_ptmlinks_own(cache, resolver, ptmlink, tmp_path):
+    df = klc.read(cache, resolver, sites=SITES, min_percentile=0)
+    assert list(df.columns) == pw.network.EDGE_COLUMNS + ["source_gene", "target_gene"]
+    ptmlink.score(pd.DataFrame({"site_id": SITES}), sequences=dict(resolver.sequence_of), library=LIBRARY,
+                  min_percentile=0, out=tmp_path / "direct", cache=tmp_path / "direct-cache")
+    theirs = ptmlink.read(tmp_path / "direct").edges.to_pandas()
+    key = ["source_id", "target_id", "score"]
+    assert sorted(map(tuple, df[key].values)) == sorted(map(tuple, theirs[key].values)) and len(df)
+    assert set(df["source_db"]) == {"kinase_library"} and set(df["edge_type"]) == {"enzyme->site"}
+    assert set(df["evidence_class"]) == {"predicted"} and set(df["sign"]) == {1}
+    assert set(df["licence"]) == {"CC BY-NC-SA 3.0"} and df["reference"].str.startswith("doi:10.1038/").all()
+    assert not df.duplicated(["source_id", "target_id"]).any()
+    assert dict(zip(df["source_id"], df["source_gene"]))["Q0FAK1"] == "FAKA"
+    assert set(df["target_gene"]) == {"SUBB"}
 
 
-def test_read_edges(fake_kl, cache, resolver):
-    sites = ["Q9ZZB2-S-8-phospho", "Q9ZZB2-T-12-phospho", "Q9ZZB2-Y-15-phospho", "Q9ZZA1-S-15-phospho"]
-    df = klc.read(cache, resolver, sites=sites)
-    assert list(df.columns[:10]) == pw.network.EDGE_COLUMNS
-    got = sorted(zip(df["source_id"], df["target_id"], df["score"]))
-    assert got == [
-        ("Q9ZZA1", "Q9ZZB2-S-8-phospho", 97.5),     # KINA and KINA2: one edge, the higher percentile
-        ("Q9ZZD4", "Q9ZZA1-S-15-phospho", 93.0),
-        ("Q9ZZD4", "Q9ZZB2-S-8-phospho", 91.0),
-        ("Q9ZZD4", "Q9ZZB2-Y-15-phospho", 96.0),    # tyrosine matrix for a Y site
-    ]                                              # T12 at 89.9 is below 90
-    assert set(df["edge_type"]) == {"enzyme->site"}
-    assert set(df["sign"]) == {1}
-    assert set(df["evidence_class"]) == {"predicted"}
-    assert set(df["source_db"]) == {"kinase_library"}
-    assert set(df["db_version"]) == {"9.9.9-fake"}
-    assert df["reference"].isna().all()
-    assert set(df["licence"]) == {"CC BY-NC-SA 3.0"}
-    assert dict(zip(df["source_id"], df["source_gene"])) == {"Q9ZZA1": "KINA", "Q9ZZD4": "REGD"}
-    assert df.attrs["dropped"] == {
-        "kinase: matrix not mapped to UniProt (accession not in the mapping table (obsolete, secondary, or another species?))": 1,
-        "kinase: matrix not mapped to UniProt (not in kinome_information)": 1,
-    }
+def test_provenance_of_the_run(cache, resolver, ptmlink):
+    p = klc.read(cache, resolver, sites=SITES).attrs["provenance"]
+    assert set(p) >= {"ptmlink_version", "ptmlink_commit", "kinase_library_sha256", "parity_library_verified"}
+    assert p["ptmlink_version"] == ptmlink.__version__ and p["parity_library_verified"] is False
 
 
-def test_min_percentile(fake_kl, cache, resolver):
-    df = klc.read(cache, resolver, sites=["Q9ZZB2-S-8-phospho", "Q9ZZB2-T-12-phospho"], min_percentile=89.9,
-                  unknown_option=1)
-    assert ("Q9ZZD4", "Q9ZZB2-T-12-phospho") in set(zip(df["source_id"], df["target_id"]))
-    assert klc.read(cache, resolver, sites=["Q9ZZB2-S-8-phospho"], min_percentile=99.5).empty
-
-
-def test_sites_not_scored_are_counted(fake_kl, cache, resolver):
-    resolver.sequence_of["Q9ZZC3"] = "MTTEUKLPQ"         # an invented sequence the package would reject (U)
-    sites = ["Q9ZZB2-K-6-acetyl", "Q9ZZB2-H-11-phospho", "Q9ZZQ9-S-2-phospho", "Q9ZZB2-S-9-phospho",
-             "Q9ZZC3-T-3-phospho", "Q9ZZB2"]
+def test_sites_not_scored_are_counted(cache, resolver):
+    sites = ["Q9ZZB2-K-6-acetyl", "Q9ZZB2-K-6-phospho", "Q9ZZQ9-S-2-phospho", "Q9ZZB2-S-9-phospho", "Q9ZZB2"]
     df = klc.read(cache, resolver, sites=sites)
     assert df.empty
-    assert list(df.columns) == pw.network.EDGE_COLUMNS + ["source_gene", "target_gene"]
     assert df.attrs["dropped"] == {
         "site: not a phosphosite": 1,
         "site: residue is not S, T or Y": 1,
         "site: no canonical sequence for its protein": 1,
         "site: residue does not match the canonical sequence": 1,
-        "site: rejected by kinase_library (invalid substrate)": 1,
     }
 
 
-def test_no_sites_scores_nothing(fake_kl, cache, resolver):
+def test_no_sites_scores_nothing(cache, resolver):
     df = klc.read(cache, resolver)
     assert df.empty and df.attrs["dropped"] == {}
 
 
-def test_window_pads_the_termini():
-    assert klc.window("MSTY", 2) == "______MSTY_____"
-    assert len(klc.window(SUBB, 8)) == 15 and klc.window(SUBB, 8)[7] == "S"
+def test_a_kinase_without_an_accession_is_resolved_by_gene_name(tmp_path, resolver, ptmlink):
+    lib = tmp_path / "lib"
+    shutil.copytree(LIBRARY, lib)
+    info = lib / "kinase_data/kinome_information.tsv"
+    info.write_text(info.read_text().replace("Q0FAK2", "").replace("Q0FAK3", ""))
+    c = Cache(tmp_path / "cache", offline=True)
+    klc.fetch(c, from_installed=str(lib))
+    known = Resolver.from_table(table(genes=("FAKA", "FAKB", "OTHER", "FAKY1", "FAKY2")))   # FAKC is not in the table
+    df = klc.read(c, known, sites=SITES[:1], min_percentile=0)
+    assert "Q0FAK2" in set(df["source_id"]) and "Q0FAK3" not in set(df["source_id"])
+    assert df.attrs["dropped"] == {"kinase: matrix not mapped to UniProt (not found in the mapping table)": 1}
+    assert not df.duplicated(["source_id", "target_id"]).any()
 
 
-def test_missing_package_says_how_to_install(monkeypatch, cache, resolver):
-    monkeypatch.setitem(sys.modules, "kinase_library", None)
-    with pytest.raises(ImportError, match="pip install kinase-library"):
-        klc.read(cache, resolver, sites=["Q9ZZB2-S-8-phospho"])
-    with pytest.raises(ImportError, match="pip install kinase-library"):
-        klc.fetch(cache)
+@pytest.mark.parametrize("change, message", [
+    (lambda e: e.assign(source_db="ptmlink:kinase_library"), "source_db"),
+    (lambda e: pd.concat([e, e.head(1)]), "more than one edge"),
+    (lambda e: e.assign(surprise=1), "surprise"),
+    (lambda e: e.assign(score_kind="probability"), "score_kind"),
+])
+def test_edges_that_do_not_arrive_as_agreed_are_refused(cache, resolver, ptmlink, monkeypatch, change, message):
+    real = ptmlink.read
+
+    def altered(path):
+        import pyarrow as pa
+
+        b = real(path)
+        edges = pa.Table.from_pandas(change(b.edges.to_pandas()), preserve_index=False)
+        return type(b)(links=b.links, edges=edges, sites=b.sites, manifest=b.manifest, path=b.path)
+
+    monkeypatch.setattr(ptmlink, "read", altered)
+    with pytest.raises(ValueError, match=message):
+        klc.read(cache, resolver, sites=SITES, min_percentile=0)
 
 
-def test_fetch_records_the_installed_package(fake_kl, tmp_path, monkeypatch):
-    import requests
-    monkeypatch.setattr(requests, "get", lambda *a, **k: pytest.fail("fetch must not touch the network"))
-    c = Cache(tmp_path / "c", offline=True)          # works offline: nothing is downloaded
-    rec, = klc.fetch(c)
-    assert rec["file"] == klc.FILE
-    assert rec["version"] == "9.9.9-fake"
-    assert rec["url"] == "https://pypi.org/project/kinase-library/9.9.9-fake/"
-    assert rec["licence"] == "CC BY-NC-SA 3.0"
-    written = json.loads(c.path("kinase_library", klc.FILE).read_text())
-    assert written["package"] == "kinase-library" and written["version"] == "9.9.9-fake"
-    m = klc.meta(c)
-    assert m["status"] == "opt-in" and m["non_commercial"] is True
-    assert m["licence"] == "CC BY-NC-SA 3.0" and m["version"] == "9.9.9-fake"
+@pytest.mark.parametrize("call", [klc.fetch, lambda c, **k: klc.read(c, Resolver(), sites=SITES, **k)])
+def test_an_unknown_option_is_an_error(tmp_path, call):
+    with pytest.raises(ValueError, match="min_percentil"):
+        call(Cache(tmp_path, offline=True), min_percentil=95)
 
 
-def test_build_end_to_end(fake_kl, tmp_path):
-    c = Cache(tmp_path / "cache", offline=False)
-    seed_uniprot(c)
+def test_missing_ptmlink_says_how_to_install(monkeypatch, tmp_path, resolver):
+    monkeypatch.setitem(sys.modules, "ptmlink", None)
+    c = Cache(tmp_path, offline=True)
+    with pytest.raises(ImportError, match="ptmlink"):
+        klc.read(c, resolver, sites=SITES)
+    with pytest.raises(ImportError, match="ptmlink"):
+        klc.fetch(c)
+
+
+def test_offline_without_a_library_says_what_to_run(tmp_path, resolver, ptmlink):
+    with pytest.raises(OfflineError, match="ptmweave fetch kinase_library"):
+        klc.read(Cache(tmp_path, offline=True), resolver, sites=SITES)
+    with pytest.raises(OfflineError):
+        klc.fetch(Cache(tmp_path, offline=True))
+
+
+def test_build_end_to_end(tmp_path, ptmlink):
+    c = Cache(tmp_path / "cache", offline=False)       # from_installed: nothing touches the network
+    entities = pd.DataFrame({"gene": ["SUBB", "SUBB"], "residue": ["S", "Y"], "position": ["8", "15"],
+                             "ptm": ["phospho", "phospho"]})
     with pytest.warns(NonCommercialWarning, match="Kinase Library"):
-        net = build(FIXTURES / "entities.csv", sources=["kinase_library"], cache=c, expand="upstream:1")
-    pairs = set(zip(net.edges["source_id"], net.edges["target_id"]))
-    assert pairs == {("Q9ZZA1", "Q9ZZB2-S-8-phospho"), ("Q9ZZD4", "Q9ZZB2-S-8-phospho"),
-                     ("Q9ZZD4", "Q9ZZA1-S-15-phospho")}
-    assert net.manifest["licences"]["non_commercial"] is True
-    assert net.manifest["sources"]["kinase_library"]["version"] == "9.9.9-fake"
-    pw.check(net.write(tmp_path / "n"))
+        net = build(entities, sources=["kinase_library"], mapping=table(), cache=c, expand="upstream:1",
+                    source_options={"kinase_library": {"from_installed": str(LIBRARY), "min_percentile": 0}})
+    src = net.manifest["sources"]["kinase_library"]
+    assert len(net.edges) and net.manifest["licences"]["non_commercial"] is True
+    assert src["score_kind"] == "percentile" and src["ptmlink_version"] == ptmlink.__version__
+    assert "kinase_library_sha256" in src and "ptmlink_commit" in src
+    assert pw.check(net.write(tmp_path / "n")) == []
 
 
 @pytest.mark.live
-def test_live_score_one_site(tmp_path):
-    pytest.importorskip("kinase_library")
+def test_live_score_one_site(tmp_path, ptmlink):
+    from ptmweave.connectors import uniprot
+
     c = Cache(tmp_path / "cache")
     uniprot.fetch(c)
     resolver = Resolver.from_table(uniprot.read(c))
     klc.fetch(c)
     df = klc.read(c, resolver, sites=["P04637-S-15-phospho"], min_percentile=0)
-    assert len(df) > 100
-    assert set(df["target_id"]) == {"P04637-S-15-phospho"}
-    assert df["score"].between(0, 100).all()
+    assert len(df) > 100 and set(df["target_id"]) == {"P04637-S-15-phospho"}
+    assert df["score"].between(0, 100).all() and set(df["source_id"]) <= resolver.accessions
+    assert df.attrs["provenance"]["parity_library_verified"] is True
+    assert len(df.attrs["provenance"]["kinase_library_sha256"]) == 64

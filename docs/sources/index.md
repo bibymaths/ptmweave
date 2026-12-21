@@ -9,7 +9,7 @@ describes it. Before a connector was written, ptmweave read the source's terms. 
 | [OmniPath](omnipath.md) | enzyme–PTM pairs, TF–target (CollecTRI), signalling interactions | **on** | per original resource | 2026-12-20 |
 | [UniProt](uniprot.md) | identifier mapping, canonical sequences | **on** | CC BY 4.0 | 2026-12-20 |
 | [PTMcode 2](ptmcode.md) | PTM–PTM associations | opt-in | CC BY-NC-SA 3.0 | 2026-12-20 |
-| [Kinase Library](kinase_library.md) | predicted kinase–site scores | opt-in | CC BY-NC-SA 3.0 | 2026-12-20 |
+| [Kinase Library](kinase_library.md) | predicted kinase–site scores, through ptmlink | opt-in | CC BY-NC-SA 3.0 | 2026-12-20 |
 | [ProteomicsDB](proteomicsdb.md) | protein expression (filter only) | opt-in | CC BY 2.5 data; service for research purposes | 2026-12-20 |
 | [dbPTM](dbptm.md) | PTM sites (reported in the manifest) | opt-in | none stated; research use (owner's decision) | 2026-12-20 |
 | [KiNet](kinet.md) | kinase–substrate pairs | opt-in | deposit CC BY 4.0; data CC BY-NC-SA 3.0 / 4.0 | 2026-12-20 |

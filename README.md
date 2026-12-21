@@ -30,7 +30,7 @@ package: each user downloads it into a local cache. A network you build contains
 | [OmniPath](https://omnipathdb.org/) | enzyme–PTM pairs, TF–target (CollecTRI), protein interactions | **on** (evidence from resources that allow commercial use; all resources opt-in) | per original resource |
 | [UniProt](https://www.uniprot.org/) | identifier mapping, canonical sequences | **on** | CC BY 4.0 |
 | [PTMcode 2](https://ptmcode.embl.de/) | PTM–PTM associations | opt-in | CC BY-NC-SA 3.0 |
-| [Kinase Library](https://github.com/TheKinaseLibrary/kinase-library) | predicted kinase–site scores | opt-in (Python ≤ 3.13) | CC BY-NC-SA 3.0 |
+| [Kinase Library](https://github.com/TheKinaseLibrary/kinase-library) | predicted kinase–site scores (scored by [ptmlink](https://github.com/bibymaths/ptmlink)) | opt-in | CC BY-NC-SA 3.0 |
 | [ProteomicsDB](https://www.proteomicsdb.org/) | protein expression, for filtering | opt-in | CC BY 2.5 data; service for research purposes |
 | [dbPTM](https://biomics.lab.nycu.edu.tw/dbPTM/) | PTM sites (reported, with PMIDs; no edges) | opt-in (non-commercial, not redistributed) | none stated: research use, by the owner's decision |
 | [KiNet](https://kinet.kinametrix.com/) | kinase–substrate pairs | opt-in (non-commercial) | Zenodo deposit CC BY 4.0; its data PhosphoSitePlus CC BY-NC-SA 3.0, iPTMNet CC BY-NC-SA 4.0 |
@@ -43,11 +43,11 @@ build that uses one says so.
 ```bash
 pip install ptmweave                    # pandas, pyarrow, networkx, platformdirs, requests, jsonschema
 pip install "ptmweave[plot]"            # + matplotlib, for net.plot()
-pip install kinase-library              # optional, for the Kinase Library connector (CC BY-NC-SA 3.0; Python 3.11-3.13).
-                                        # Not an extra: it pins old numpy, pandas and pyarrow; a separate environment is best
+pip install ptmlink                     # optional, for the Kinase Library source (needs pyarrow only)
 ```
 
-Python 3.11 to 3.14.
+Python 3.11 to 3.14. ptmlink is not on PyPI yet: until it is, build it from a
+[checkout](https://github.com/bibymaths/ptmlink) (`cd ptmlink-py && pip install .`, needs Rust).
 
 ## Quick start
 
