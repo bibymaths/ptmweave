@@ -3,6 +3,8 @@ All notable changes are listed here, newest first.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-21
+
 ### Added
 - `ptmweave map` and `pw.map`: canonical ids for genes, accessions and sites, one row per input row, with a status.
 - `score_kind` and `score_range` in every manifest source entry (optional keys; the format stays 1).
