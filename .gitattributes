@@ -1,2 +1,4 @@
 * text=auto
 *.sh text eol=lf
+# invented fixtures that copy a source layout byte for byte (CRLF included)
+tests/fixtures/kinase_library/databases/** -text
