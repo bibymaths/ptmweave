@@ -92,6 +92,17 @@ def cmd_build(args) -> int:
     return 0
 
 
+def cmd_map(args) -> int:
+    from .idmap import map_entities
+
+    out = map_entities(args.entities, mapping=args.mapping, cache=args.cache, offline=args.offline)
+    out.to_csv(args.output, index=False)
+    counts = out["status"].value_counts()
+    print(f"{len(out)} rows: " + ", ".join(f"{k} {v}" for k, v in counts.items()))
+    print(f"written to {args.output}")
+    return 0
+
+
 def cmd_show(args) -> int:
     from .network import read
 
@@ -185,6 +196,14 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--no-index", action="store_true",
                    help="parse the cached files instead of reading the sources' indexes (slower; same network)")
     p.set_defaults(func=cmd_build)
+
+    p = sub.add_parser("map", help="map genes, accessions and sites to canonical ids, one row per input row")
+    p.add_argument("entities", help="CSV or TSV: uniprot, protein or gene; residue, position, ptm (or site) for sites")
+    p.add_argument("-o", "--output", required=True, help="the id table to write (CSV)")
+    p.add_argument("--mapping", help="identifier mapping table instead of the cached UniProt table")
+    p.add_argument("--cache", help=cache_help)
+    p.add_argument("--offline", action="store_true", help="use only cached files")
+    p.set_defaults(func=cmd_map)
 
     for name, func, text in (("show", cmd_show, "summarise a network"),
                              ("check", cmd_check, "validate a network against the format v1 schema")):

@@ -20,16 +20,16 @@ FAKE_EDGES = [
 ]
 
 ENTRIES = {
-    "fake": {"status": "on", "kind": "edges", "title": "Fake", "homepage": "https://example.org", "licence": "CC BY 4.0",
+    "fake": {"score_kind": "none", "status": "on", "kind": "edges", "title": "Fake", "homepage": "https://example.org", "licence": "CC BY 4.0",
              "licence_url": "https://example.org/terms", "checked": "2026-01-01", "non_commercial": False,
              "redistribution": "yes"},
-    "fakenc": {"status": "opt-in", "kind": "edges", "title": "Fake NC", "homepage": "https://example.org",
+    "fakenc": {"score_kind": "none", "status": "opt-in", "kind": "edges", "title": "Fake NC", "homepage": "https://example.org",
                "licence": "CC BY-NC 4.0", "licence_url": "https://example.org/terms", "checked": "2026-01-01",
                "non_commercial": True, "redistribution": "share-alike"},
-    "fakeexpr": {"status": "opt-in", "kind": "expression", "title": "Fake expression", "homepage": "https://example.org",
+    "fakeexpr": {"score_kind": "none", "status": "opt-in", "kind": "expression", "title": "Fake expression", "homepage": "https://example.org",
                  "licence": "CC BY 2.5", "licence_url": "https://example.org/terms", "checked": "2026-01-01",
                  "non_commercial": True, "redistribution": "yes"},
-    "fakeoff": {"status": "off", "kind": "edges", "title": "Fake off", "homepage": "https://example.org",
+    "fakeoff": {"score_kind": "none", "status": "off", "kind": "edges", "title": "Fake off", "homepage": "https://example.org",
                 "licence": "not stated", "licence_url": "https://example.org/terms", "checked": "2026-01-01",
                 "non_commercial": False, "redistribution": "unknown", "reason": "No terms found (invented source)."},
 }

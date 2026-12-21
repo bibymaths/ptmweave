@@ -27,7 +27,10 @@ nav = [
     "sources/dbptm.md",
     "sources/kinet.md",
   ] },
-  { "Integration" = "INTEGRATION.md" },
+  { "Integration" = [
+    "INTEGRATION.md",
+    "proposals/ptmlink-context.md",
+  ] },
   { "API" = [
     "api.md",
     { "Reference" = [
@@ -35,6 +38,7 @@ nav = [
       "reference/build.md",
       "reference/network.md",
       "reference/ids.md",
+      "reference/idmap.md",
       "reference/cache.md",
       "reference/index_module.md",
       "reference/graph.md",

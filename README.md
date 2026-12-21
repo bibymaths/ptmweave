@@ -76,6 +76,7 @@ same = pw.read("network/")
 ptmweave fetch uniprot && ptmweave fetch omnipath
 ptmweave build sites.csv -o network/ --sources omnipath --min-evidence curated --expand upstream:1
 ptmweave show network/ ; ptmweave check network/ ; ptmweave licences network/
+ptmweave map sites.csv -o idmap.csv              # canonical ids, one row per input row
 ```
 
 Downloads go to the user cache folder (`ptmweave cache-dir` shows it); `--offline` uses only what is cached.
@@ -87,14 +88,16 @@ ptmweave depends on none of these, and none imports it. They share only the file
 | repository | role |
 |---|---|
 | [chronosptm](https://github.com/bibymaths/chronosptm) | stores curated PTM time series |
-| **ptmweave** | builds the network |
+| **ptmweave** | builds the network and maps ids |
+| [ptmlink](https://github.com/bibymaths/ptmlink) | predicts enzyme–site links |
+| [ptmcurve](https://github.com/bibymaths/ptmcurve) | fits curves to sparse PTM time series |
 | [KinOpt](https://github.com/bibymaths/KinOpt) / [TFOpt](https://github.com/bibymaths/TFOpt) | weight it |
 | [phoskintime](https://github.com/bibymaths/phoskintime) | models it |
 | [phoskintime-ude](https://github.com/bibymaths/phoskintime-ude) ([doi](https://doi.org/10.5281/zenodo.25448816)) | finds what a fitted model misses, with its parameters frozen |
 | [phoskintime-vis](https://github.com/BioVisForge/phoskintime-vis) | shows it |
 | [phoskintime-models](https://github.com/bibymaths/phoskintime-models) | keeps fitted results |
 
-How each of them could read format v1 is proposed in
+How each of them meets ptmweave is proposed in
 [INTEGRATION.md](https://github.com/bibymaths/ptmweave/blob/main/docs/INTEGRATION.md).
 
 ## Documentation

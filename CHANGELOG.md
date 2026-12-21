@@ -3,6 +3,18 @@ All notable changes are listed here, newest first.
 
 ## [Unreleased]
 
+### Added
+- `ptmweave map` and `pw.map`: canonical ids for genes, accessions and sites, one row per input row, with a status.
+- `score_kind` and `score_range` in every manifest source entry (optional keys; the format stays 1).
+- An invented example network in `tests/fixtures/example_network/` for other repositories' tests.
+
+### Fixed
+- `pw.build` stopped working (`'module' object is not callable`) once the `ptmweave.build` submodule was imported.
+- A site in a DataFrame whose `position` column holds floats (`8.0`) was reported as unmapped.
+
+### Changed
+- `docs/INTEGRATION.md` rewritten for the current ecosystem; the ptmlink context plan is in `docs/proposals/`.
+
 ## [0.1.0] - 2026-12-20
 First release.
 

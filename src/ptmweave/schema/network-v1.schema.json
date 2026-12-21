@@ -80,7 +80,9 @@
         "redistribution": { "enum": ["yes", "no", "share-alike", "per-resource", "unknown"] },
         "files": { "type": "array", "items": { "$ref": "#/$defs/file" } },
         "options": { "type": "object" },
-        "citation": { "type": "string" }
+        "citation": { "type": "string" },
+        "score_kind": { "type": "string", "description": "what the source's score is: count, percentile, probability, confidence, or none (no score)" },
+        "score_range": { "type": ["array", "null"], "items": { "type": ["number", "null"] }, "minItems": 2, "maxItems": 2, "description": "lowest and highest value of the score's scale; null = unbounded on that side, or no score" }
       }
     },
     "manifest": {

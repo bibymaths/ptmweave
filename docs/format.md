@@ -79,6 +79,27 @@ The values above are placeholders. The fields:
   - `non_commercial`: some data may not be used commercially;
   - `no_redistribution`: some data may not be redistributed, or their terms are unknown.
 
+## What a score means: `score_kind`
+
+Scores of different sources are not comparable. Each source entry of the manifest says what its own score is, in two
+optional keys (the format stays 1; networks written by 0.1.0 lack them):
+
+| source | `score_kind` | `score_range` | the score |
+|---|---|---|---|
+| `omnipath` | `count` | `[0, null]` | distinct (resource, PMID) pairs among the kept resources |
+| `kinase_library` | `percentile` | `[0, 100]` | percentile of the motif score |
+| `ptmcode`, `kinet`, `dbptm`, `proteomicsdb`, `uniprot` | `none` | `null` | no edge score |
+
+The vocabulary is `count`, `percentile`, `probability`, `confidence` and `none`. In `score_range`, `null` means
+unbounded on that side. A `min_score` on a source with `score_kind = "none"` drops all its edges.
+
+## Example network
+
+[`tests/fixtures/example_network/`](https://github.com/bibymaths/ptmweave/tree/main/tests/fixtures/example_network)
+is a small **invented** network for tests in other repositories: proteins, phospho sites, `enzyme->site` edges with
+both signs, `tf->gene`, `protein-protein`, `ptm<->ptm`, an unmapped entity and a non-commercial licence entry. Copy the
+folder. It changes only when the format changes.
+
 ## Versioning
 
 The major version is in `format`. A reader refuses a format it does not know. Adding optional manifest keys keeps the

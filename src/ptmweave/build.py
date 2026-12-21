@@ -6,6 +6,8 @@ import datetime as dt
 import hashlib
 import os
 import re
+import sys
+import types
 import warnings
 from pathlib import Path
 
@@ -45,6 +47,8 @@ def _cell(row, col):
     v = row.get(col)
     if v is None or (isinstance(v, float) and pd.isna(v)) or (isinstance(v, str) and not v.strip()):
         return None
+    if isinstance(v, float) and v.is_integer():          # a DataFrame column with gaps holds positions as floats
+        v = int(v)
     return str(v).strip()
 
 
@@ -115,9 +119,40 @@ def _ensure_cached(cache: Cache, name: str, mod, **options):
         mod.fetch(cache, **options)
 
 
-# ---------- build ----------
+# ---------- identifier mapping ----------
 
 _RESOLVERS: dict[str, Resolver] = {}     # fingerprint of a mapping table -> its Resolver, for repeated builds
+
+
+def load_resolver(cache: Cache, mapping=None) -> tuple[Resolver, str, dict | None, str | None]:
+    """(resolver, fingerprint, UniProt manifest entry or None, note or None) for the cached UniProt table, or for a
+    user's ``mapping`` table."""
+    meta = note = table = None
+    if mapping is None:
+        mod = connectors.module("uniprot")
+        _ensure_cached(cache, "uniprot", mod)
+        rec = cache.record("uniprot", mod.FILE) or {}
+        fingerprint = f"uniprot:{rec['sha256']}" if rec.get("sha256") else None
+        resolver = _RESOLVERS.get(fingerprint) if fingerprint else None
+        if resolver is None:
+            table = mod.read(cache)
+            fingerprint = fingerprint or _index.mapping_fingerprint(table)
+        meta = mod.meta(cache)
+    else:
+        table = mapping if isinstance(mapping, pd.DataFrame) else pd.read_csv(mapping, sep=None, engine="python", dtype=str)
+        sha = hashlib.sha256((table.to_csv(index=False) if isinstance(mapping, pd.DataFrame) else Path(mapping).read_bytes().decode()).encode()).hexdigest()
+        note = f"identifier mapping from a user table (sha256 {sha})"
+        fingerprint = f"table:{sha}"
+        resolver = _RESOLVERS.get(fingerprint)
+    if resolver is None:
+        resolver = Resolver.from_table(table)
+        _RESOLVERS[fingerprint] = resolver
+        while len(_RESOLVERS) > 2:                   # keep the last two mapping tables in memory
+            _RESOLVERS.pop(next(iter(_RESOLVERS)))
+    return resolver, fingerprint, meta, note
+
+
+# ---------- build ----------
 
 
 def build(entities, sources: list[str] | None = None, *, min_evidence: str | None = None, expand: str | None = None,
@@ -135,7 +170,7 @@ def build(entities, sources: list[str] | None = None, *, min_evidence: str | Non
       a non-commercial one is used only when named, and the build warns.
     - ``min_evidence``: keep this evidence class and stronger (curated > high-throughput > predicted > co-evolution).
     - ``min_score``: ``{source: threshold}`` on each source's own score; an edge of that source without a score is
-      dropped.
+      dropped. What the score is, and its scale, is the source's ``score_kind`` and ``score_range`` (in the manifest).
     - ``expand="upstream:1"``: also add regulators one step upstream of the entities (``enzyme->site`` and
       ``tf->gene`` edges whose target is in the input).
     - ``expressed_in``: keep an added regulator only if ``expression_source`` (ProteomicsDB) reports it in this tissue
@@ -163,29 +198,11 @@ def build(entities, sources: list[str] | None = None, *, min_evidence: str | Non
     names = [n for n in names if n not in site_names]
 
     manifest_sources, notes = {}, []
-
-    # identifier mapping
-    if mapping is None:
-        mod = connectors.module("uniprot")
-        _ensure_cached(cache, "uniprot", mod)
-        rec = cache.record("uniprot", mod.FILE) or {}
-        fingerprint = f"uniprot:{rec['sha256']}" if rec.get("sha256") else None
-        resolver = _RESOLVERS.get(fingerprint) if fingerprint else None
-        if resolver is None:
-            table = mod.read(cache)
-            fingerprint = fingerprint or _index.mapping_fingerprint(table)
-        manifest_sources["uniprot"] = mod.meta(cache)
-    else:
-        table = mapping if isinstance(mapping, pd.DataFrame) else pd.read_csv(mapping, sep=None, engine="python", dtype=str)
-        sha = hashlib.sha256((table.to_csv(index=False) if isinstance(mapping, pd.DataFrame) else Path(mapping).read_bytes().decode()).encode()).hexdigest()
-        notes.append(f"identifier mapping from a user table (sha256 {sha})")
-        fingerprint = f"table:{sha}"
-        resolver = _RESOLVERS.get(fingerprint)
-    if resolver is None:
-        resolver = Resolver.from_table(table)
-        _RESOLVERS[fingerprint] = resolver
-        while len(_RESOLVERS) > 2:                   # keep the last two mapping tables in memory
-            _RESOLVERS.pop(next(iter(_RESOLVERS)))
+    resolver, fingerprint, meta, note = load_resolver(cache, mapping)
+    if meta:
+        manifest_sources["uniprot"] = meta
+    if note:
+        notes.append(note)
 
     df, input_record = _read_entities(entities)
     proteins, sites, unmapped = resolve_entities(df, resolver)
@@ -371,3 +388,14 @@ def licence_summary(edges: pd.DataFrame, sources: dict, notes: list[str]) -> dic
             "notes": [*notes, ("Licences as recorded by ptmweave from each source's terms on the date in sources.toml; "
                                "check them before use or redistribution. Not legal advice.")]}
 
+
+
+class _CallableModule(types.ModuleType):
+    """Importing this submodule binds it as ``ptmweave.build``, over the function of that name: calling it calls
+    :func:`build`."""
+
+    def __call__(self, *args, **kwargs):
+        return self.build(*args, **kwargs)
+
+
+sys.modules[__name__].__class__ = _CallableModule

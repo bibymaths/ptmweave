@@ -2,6 +2,9 @@
 
 Every public function and class, generated from the docstrings, is in the [Reference](reference/index.md).
 
+`pw.map(entities, *, mapping=None, cache=None, offline=False)` gives canonical ids, one row per input row: see
+[identifiers](identifiers.md).
+
 ```python
 import ptmweave as pw
 ```
@@ -15,7 +18,7 @@ Builds a network on the entities of a table (a path to a CSV/TSV, or a DataFrame
 | `sources` | connector names; default: the edge sources that are on (`omnipath`). A source that is off raises `SourceDisabled`; a non-commercial one warns (`NonCommercialWarning`). |
 | `min_evidence` | `"curated"`, `"high-throughput"`, `"predicted"` or `"co-evolution"`: keep that class and every stronger one |
 | `expand` | `None` or `"upstream:1"` |
-| `min_score` | `{source: threshold}` on that source's own score; an edge of that source without a score is dropped |
+| `min_score` | `{source: threshold}` on that source's own score; an edge of that source without a score is dropped. The scale is the source's [`score_kind`](format.md#what-a-score-means-score_kind) |
 | `expressed_in` | tissue or cell line (name or BTO id); needs `expand` |
 | `mapping` | identifier table (path or DataFrame) instead of the cached UniProt table |
 | `cache` | a `Cache`, or a folder; default `PTMWEAVE_CACHE` or the user cache folder |

@@ -29,7 +29,7 @@ format v1 (`schema/network-v1.schema.json`). It depends on no other ecosystem re
 `uv sync --locked --extra dev --extra plot`; `uv run pytest -q`; `uv run pytest -m live` (network);
 `uvx ruff check`; `python3 tools/check_public_safe.py`; `python3 tools/check_release.py --consistency`;
 `uv run --only-group docs zensical build --strict`; `python3 tools/build_brand.py`.
-CLI: `ptmweave sources | fetch <source> | build | show <dir> | check <dir> | licences <dir>`.
+CLI: `ptmweave sources | fetch <source> | build | map <entities> | show <dir> | check <dir> | licences <dir>`.
 
 ## Where things are
 `src/ptmweave/`: `ids.py` (canonical ids, resolver), `cache.py` (downloads, provenance), `connectors/` (one module per

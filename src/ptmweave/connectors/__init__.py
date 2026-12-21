@@ -57,6 +57,8 @@ def source_meta(name: str, cache=None, **override) -> dict:
     versions = sorted({f["version"] for f in files if f.get("version")})
     out = {"title": e["title"], "status": e["status"], "version": "; ".join(versions) or None,
            "licence": e["licence"], "licence_url": e["licence_url"], "non_commercial": e["non_commercial"],
-           "redistribution": e["redistribution"], "files": files, "citation": e.get("citation", "")}
+           "redistribution": e["redistribution"], "files": files, "citation": e.get("citation", ""),
+           "score_kind": e["score_kind"],
+           "score_range": None if e["score_kind"] == "none" else [e.get("score_min"), e.get("score_max")]}
     out.update(override)
     return out

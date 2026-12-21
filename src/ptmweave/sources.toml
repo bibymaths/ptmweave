@@ -10,6 +10,8 @@
 # Recording a licence here is not legal advice. Re-read the terms before relying on them.
 
 [omnipath]
+score_kind = "count"
+score_min = 0
 status = "on"
 kind = "edges"
 title = "OmniPath"
@@ -30,6 +32,7 @@ The omnipath Python client (MIT) is not needed: ptmweave reads the web service w
 citation = "Türei D et al. (2021) Integrated intra- and intercellular signaling knowledge for multicellular omics analysis. Mol Syst Biol 17:e9923. doi:10.15252/msb.20209923"
 
 [dbptm]
+score_kind = "none"
 status = "opt-in"
 kind = "sites"
 title = "dbPTM"
@@ -51,6 +54,7 @@ it has as experimentally reported, with PMIDs, in the manifest."""
 citation = "Chung CR et al. (2025) dbPTM 2025 update: comprehensive integration of PTMs and proteomic data for advanced insights into cancer research. Nucleic Acids Res 53:D377-D386. doi:10.1093/nar/gkae1005"
 
 [ptmcode]
+score_kind = "none"
 status = "opt-in"
 kind = "edges"
 title = "PTMcode 2"
@@ -66,6 +70,9 @@ License. For commercial use, please contact biobyte solutions GmbH." Files dated
 citation = "Minguez P et al. (2015) PTMcode v2: a resource for functional associations of post-translational modifications within and between proteins. Nucleic Acids Res 43:D494-502. doi:10.1093/nar/gku1081"
 
 [kinase_library]
+score_kind = "percentile"
+score_min = 0
+score_max = 100
 status = "opt-in"
 kind = "edges"
 title = "Kinase Library"
@@ -84,6 +91,7 @@ kinase-library.phosphosite.org could not be read (login page)."""
 citation = "Johnson JL et al. (2023) An atlas of substrate specificities for the human serine/threonine kinome. Nature 613:759-766. doi:10.1038/s41586-022-05575-3; Yaron-Barir TM et al. (2024) The intrinsic substrate specificity of the human tyrosine kinome. Nature 629:1174-1181. doi:10.1038/s41586-024-07407-y"
 
 [kinet]
+score_kind = "none"
 status = "opt-in"
 kind = "edges"
 title = "KiNet"
@@ -104,6 +112,7 @@ GitHub repository is not used because it has no licence."""
 citation = "Sekar JAP et al. (2024) A web portal for exploring kinase-substrate interactions. npj Syst Biol Appl 10:113. doi:10.1038/s41540-024-00442-5"
 
 [proteomicsdb]
+score_kind = "none"
 status = "opt-in"
 kind = "expression"
 title = "ProteomicsDB"
@@ -125,6 +134,7 @@ are not used: no documented API or bulk download was found (only internal endpoi
 citation = "Lautenbacher L et al. (2022) ProteomicsDB: toward a FAIR open-source resource for life-science research. Nucleic Acids Res 50:D1541-D1552. doi:10.1093/nar/gkab1026"
 
 [uniprot]
+score_kind = "none"
 status = "on"
 kind = "mapping"
 title = "UniProt"

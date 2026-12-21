@@ -16,6 +16,34 @@ table passed as `mapping=` (columns `uniprot`, `gene`, optionally `entry_name`, 
 | `TP53` | primary gene symbol |
 | a synonym | only if it names one entry and is not another entry's primary symbol |
 
+## `ptmweave map`: ids for the whole ecosystem
+
+```bash
+ptmweave map entities.csv -o idmap.csv      # uses the cached UniProt table; --mapping for your own
+```
+
+```python
+table = pw.map("entities.csv")              # or a DataFrame
+```
+
+Input columns: `uniprot`, `protein` or `gene`; for a site `residue`, `position` and `ptm`, or `site` (such as `S15`)
+with `ptm`. **Any other column is an error.**
+
+One output row per input row, in order:
+
+| column | meaning |
+|---|---|
+| `input_row`, `input` | the input row's number (from 1) and what it named |
+| `id` | the canonical id; empty unless `status` is `ok` |
+| `accession`, `gene` | the protein, where it could be resolved |
+| `residue`, `position`, `ptm` | the site, for a site row |
+| `status` | `ok`, `unknown`, `isoform`, `ambiguous_gene` or `residue_mismatch` |
+| `reason` | why it is not `ok`; on an `ok` row, a note (an isoform mapped to its protein, a residue not checked) |
+
+- An ambiguous gene symbol or synonym gets no accession. Nothing is guessed.
+- `uniprot` and `gene` that name different proteins give `unknown`.
+- `unknown` covers everything else: a name not in the table, a missing or unknown PTM, a site without a position.
+
 ## Unmapped, with reasons
 
 An input row is not used, and is listed in the manifest's `unmapped` with its reason, when:
