@@ -111,8 +111,13 @@ Code: BSD-3-Clause. Data in a network you build: each source's own terms. If you
 > Mishra, A. ptmweave: PTM and regulatory networks from public databases, restricted to the entities in your data.
 > Zenodo. <https://doi.org/10.5281/zenodo.25448467>
 
-That DOI always resolves to the latest version. To cite one version, use its own DOI: 0.1.0 is
-[10.5281/zenodo.25448468](https://doi.org/10.5281/zenodo.25448468). All versions, and the metadata, are in
+That DOI always resolves to the latest version. To cite one version, use its own DOI:
+
+- 0.2.1: [10.5281/zenodo.25508332](https://doi.org/10.5281/zenodo.25508332)
+- 0.2.0: [10.5281/zenodo.25507439](https://doi.org/10.5281/zenodo.25507439)
+- 0.1.0: [10.5281/zenodo.25448468](https://doi.org/10.5281/zenodo.25448468)
+
+All versions, and the metadata, are in
 [CITATION.cff](https://github.com/bibymaths/ptmweave/blob/main/CITATION.cff) and on
 [Zenodo](https://doi.org/10.5281/zenodo.25448467).
 <!-- --8<-- [end:body] -->
