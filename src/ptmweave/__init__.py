@@ -1,5 +1,5 @@
 """ptmweave: PTM and regulatory networks from public databases, restricted to the entities in your data."""
-__version__ = "0.2.1"
+__version__ = "0.3.0"
 
 __all__ = ["FORMAT", "Network", "__version__", "build", "check", "read"]   # not "map": `import *` would hide the builtin
 

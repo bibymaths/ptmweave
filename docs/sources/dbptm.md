@@ -62,6 +62,6 @@ gave 418,620 human sites. The first build took 21.6 s, the next 1.2 s. `net.summ
 
 - No licence: the owner's decision is the basis for using it, and it may need revisiting.
 - Format v1 has no node column for "reported in dbPTM", so the report lives in the manifest.
-- Sites on non-canonical isoforms are counted, not used.
+- Sites on numbered isoforms, `-1` included, are counted, not used.
 - The offline tests use an invented file in dbPTM's format. The live test reads the real Phosphorylation file
   (`uv run pytest -m live -k dbptm`).

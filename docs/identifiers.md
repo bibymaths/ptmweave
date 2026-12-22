@@ -11,7 +11,7 @@ table passed as `mapping=` (columns `uniprot`, `gene`, optionally `entry_name`, 
 | input | mapped by |
 |---|---|
 | `P04637` | accession; must be in the table |
-| `P04637-2` | isoform → its protein `P04637` |
+| `P04637-2` | isoform → its protein `P04637` (a protein only; a **site** on a numbered isoform is not mapped) |
 | `P53_HUMAN` | UniProt entry name |
 | `TP53` | primary gene symbol |
 | a synonym | only if it names one entry and is not another entry's primary symbol |
@@ -52,6 +52,7 @@ One output row per input row, in order:
 
 - An ambiguous gene symbol or synonym gets no accession. Nothing is guessed.
 - `uniprot` and `gene` that name different proteins give `unknown`.
+- `isoform` is a site on any numbered isoform, `-1` included.
 - `unknown` covers everything else: a name not in the table, a missing or unknown PTM, a site without a position.
 
 ## Unmapped, with reasons
@@ -61,8 +62,9 @@ An input row is not used, and is listed in the manifest's `unmapped` with its re
 - the name is not in the table, or names several entries (`ambiguous gene symbol: A, B`);
 - a site's residue is not the residue at that position of the canonical sequence;
 - the position lies beyond the sequence;
-- a site is on a non-canonical isoform (`P04637-2`). Its position refers to another sequence, so it is not moved to
-  the canonical one. `-1` is accepted as the canonical isoform;
+- a site is on a numbered isoform (`P04637-2`, and since 0.3.0 also `P04637-1`). Its position refers to that isoform's
+  sequence, so it is not moved to the canonical one. `-1` is no exception: UniProt's canonical sequence can be another
+  isoform. If you know that your positions are on the canonical sequence, write the accession without a suffix;
 - the residue is not a one-letter amino acid, or the position is not a positive integer;
 - the PTM is not known, or a site has no `ptm`.
 

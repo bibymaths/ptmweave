@@ -16,7 +16,7 @@ import pandas as pd
 from . import __version__, connectors
 from . import index as _index
 from .cache import Cache
-from .ids import Resolver, parse_id
+from .ids import ACCESSION_IN_TEXT, Resolver, parse_id
 from .network import EDGE_COLUMNS, EVIDENCE, FORMAT, Network
 
 _EDGE_KEY = ["source_id", "target_id", "edge_type"]
@@ -377,15 +377,12 @@ def _expressed(cache, resolver, name, proteins, where) -> tuple[set, dict]:
     return set(hit.loc[hit["expressed"], "uniprot"]), no_data, mod.meta(cache)
 
 
-_ACCESSION = re.compile(r"\b(?:[OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]{2}[0-9]){1,2})(?:-\d+)?\b")
-
-
 def group_reasons(dropped: dict) -> dict:
     """Counts of rows not used, by reason, with accessions and numbers taken out of the reasons so that a large
     source gives a short list ("residue Rn does not match the canonical sequence of <accession> (Sn)")."""
     out: dict = {}
     for reason, n in dropped.items():
-        key = re.sub(r"\d+", "n", _ACCESSION.sub("<accession>", str(reason)))
+        key = re.sub(r"\d+", "n", ACCESSION_IN_TEXT.sub("<accession>", str(reason)))
         out[key] = out.get(key, 0) + int(n)
     return dict(sorted(out.items(), key=lambda kv: (-kv[1], kv[0])))
 

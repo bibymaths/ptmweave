@@ -39,6 +39,7 @@ PTM_ALIASES = {
 _PTM = {alias: name for name, aliases in PTM_ALIASES.items() for alias in aliases}
 RESIDUES = set("ACDEFGHIKLMNPQRSTVWY")
 ACCESSION = re.compile(r"^(?:[OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]{2}[0-9]){1,2})$")
+ACCESSION_IN_TEXT = re.compile(r"\b(?:[OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]{2}[0-9]){1,2})(?:-\d+)?\b")
 ISOFORM = re.compile(r"^(?P<acc>.+)-(?P<iso>\d+)$")
 SITE_TEXT = re.compile(r"^(?P<residue>[A-Z])(?P<position>\d+)$")
 
@@ -48,6 +49,16 @@ def ptm_name(text) -> str | None:
     if text is None or (isinstance(text, float) and pd.isna(text)):
         return None
     return _PTM.get(str(text).strip().lower())
+
+
+def isoform_site(protein) -> str | None:
+    """Why a site on this protein name is not mapped, or None. A position on a numbered isoform refers to that
+    isoform's sequence. ``-1`` is no exception: UniProt's canonical sequence can be another isoform."""
+    text = "" if protein is None or (isinstance(protein, float) and pd.isna(protein)) else str(protein).strip()
+    m = ISOFORM.match(text)
+    if m and ACCESSION.match(m["acc"]):
+        return f"site on isoform {text}: its position may not be on the canonical sequence"
+    return None
 
 
 def site_id(uniprot: str, residue: str, position: int, ptm: str) -> str:
@@ -143,13 +154,12 @@ class Resolver:
         return None, "not found in the mapping table"
 
     def site(self, protein, residue, position, ptm) -> tuple[str | None, str | None]:
-        """(site id, None) or (None, reason). A site on a non-canonical isoform is not mapped: its position refers to
-        another sequence."""
-        text = "" if protein is None or (isinstance(protein, float) and pd.isna(protein)) else str(protein).strip()
-        iso = ISOFORM.match(text)
-        if iso and ACCESSION.match(iso["acc"]) and iso["iso"] != "1":
-            return None, f"site on isoform {text}: its position is not on the canonical sequence"
-        acc, why = self.protein(text)
+        """(site id, None) or (None, reason). A site on a numbered isoform (``ACC-1`` included) is not mapped: see
+        :func:`isoform_site`."""
+        why = isoform_site(protein)
+        if why:
+            return None, why
+        acc, why = self.protein(protein)
         if acc is None:
             return None, why
         res = str(residue).strip().upper() if isinstance(residue, str) else None

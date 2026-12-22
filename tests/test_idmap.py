@@ -44,6 +44,8 @@ def test_site_from_columns_and_from_site_text(cache):
     ({"gene": "SB2"}, "ambiguous_gene", None),
     ({"gene": "SB2", "residue": "S", "position": "8", "ptm": "phospho"}, "ambiguous_gene", None),
     ({"uniprot": "Q9ZZB2-2", "residue": "S", "position": "8", "ptm": "phospho"}, "isoform", None),
+    ({"uniprot": "Q9ZZB2-1", "residue": "S", "position": "8", "ptm": "phospho"}, "isoform", None),   # W-4
+    ({"protein": "Q9ZZB2-1", "site": "S8", "ptm": "phospho"}, "isoform", None),
     ({"gene": "SUBB", "residue": "T", "position": "8", "ptm": "phospho"}, "residue_mismatch", "Q9ZZB2"),
     ({"gene": "SUBB", "residue": "S", "position": "900", "ptm": "phospho"}, "residue_mismatch", "Q9ZZB2"),
     ({"gene": "SUBB", "residue": "S", "position": "8"}, "unknown", "Q9ZZB2"),            # no ptm
@@ -68,6 +70,22 @@ def test_accession_and_gene_that_disagree_are_not_guessed(cache):
 def test_protein_isoform_maps_to_its_protein_and_says_so(cache):
     r = one(cache, uniprot="Q9ZZA1-2")
     assert (r["id"], r["status"]) == ("Q9ZZA1", "ok") and "isoform" in r["reason"]
+
+
+def test_build_reports_a_site_on_isoform_1_as_unmapped(cache):
+    entities = pd.DataFrame({"uniprot": ["Q9ZZB2-1", "Q9ZZB2"], "residue": "S", "position": 8, "ptm": "phospho"})
+    net = pw.build(entities, sources=[], cache=cache)
+    assert [u["entity"].split()[0] for u in net.manifest["unmapped"]] == ["Q9ZZB2-1"]
+    assert "Q9ZZB2-S-8-phospho" in set(net.nodes["id"])
+
+
+def test_statuses_and_columns_are_the_contract():
+    """phoskintime and ptmcurve refuse a status or a column they do not know: change them only by agreement."""
+    from ptmweave.idmap import STATUSES
+
+    assert STATUSES == ("ok", "unknown", "isoform", "ambiguous_gene", "residue_mismatch")
+    assert COLUMNS == ["input_row", "input", "id", "accession", "gene", "residue", "position", "ptm", "status",
+                       "reason"]
 
 
 def test_one_row_per_input_row_in_order(cache):

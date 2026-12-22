@@ -9,7 +9,7 @@ import pandas as pd
 
 from .build import _cell, _read_entities, _separator, load_resolver
 from .cache import Cache
-from .ids import ACCESSION, ISOFORM, ptm_name, site_id
+from .ids import isoform_site, ptm_name, site_id
 
 INPUT_COLUMNS = ("uniprot", "protein", "gene", "residue", "position", "ptm", "site")
 COLUMNS = ["input_row", "input", "id", "accession", "gene", "residue", "position", "ptm", "status", "reason"]
@@ -55,12 +55,11 @@ def _map_row(row: dict, resolver) -> dict:
         out.update(status=status or _status(reason), reason=reason)
         return out
 
-    iso = ISOFORM.match(name or "")
-    isoform = bool(iso and ACCESSION.match(iso["acc"]))
+    on_isoform = isoform_site(name)
     accession, why = resolver.protein(name)
     is_site = bool(residue or position or ptm)
-    if isoform and is_site and iso["iso"] != "1":
-        return refuse(f"site on isoform {name}: its position is not on the canonical sequence")
+    if on_isoform and is_site:
+        return refuse(on_isoform)
     if accession is None:
         return refuse(why)
     conflict = _conflict(resolver, accession, gene) if name != gene else None
@@ -69,7 +68,7 @@ def _map_row(row: dict, resolver) -> dict:
     out.update(accession=accession, gene=resolver.gene_of.get(accession))
     if not is_site:
         out["id"] = accession
-        if isoform:
+        if on_isoform:
             out["reason"] = f"isoform {name} mapped to its protein {accession}"
         return out
     if not (residue and position):

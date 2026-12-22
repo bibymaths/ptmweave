@@ -30,6 +30,7 @@ nav = [
   { "Integration" = [
     "INTEGRATION.md",
     "proposals/ptmlink-context.md",
+    "proposals/isoform-sites.md",
   ] },
   { "API" = [
     "api.md",

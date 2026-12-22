@@ -1,7 +1,9 @@
 """dbPTM (opt-in, sites only; adds no edges, reports sites in the manifest). Tested on an invented file in dbPTM's format (a gzip-compressed tar with one tab-separated member, no header)."""
 import io
+import re
 import tarfile
 
+import pandas as pd
 import pytest
 
 from ptmweave import connectors
@@ -138,3 +140,14 @@ def test_live_fetch_and_read(tmp_path):
     dbptm.fetch(c)
     df = dbptm.read(c, Resolver.from_table(up.read(c)))
     assert len(df) > 10_000 and set(df["ptm"]) == {"phospho"}
+
+
+def test_drop_reasons_do_not_name_the_accession():
+    """Real accessions hold letters: blanking only the digits left one reason per accession (about 1,500 of them)."""
+    r = Resolver.from_table(pd.DataFrame({"uniprot": ["Q9ZZB2", "A0ZZX7"], "gene": ["B", "X"],
+                                          "sequence": ["MSEQ", "MTEQ"]}))
+    for sites in ([("Q9ZZB2-2", "S", 2), ("A0ZZX7-1", "T", 2)], [("Q9ZZB2", "T", 2), ("A0ZZX7", "T", 1)],
+                  [("Q9ZZB2", "S", 90), ("A0ZZX7", "S", 800)]):
+        reasons = {re.sub(r"\b[A-Z]n\b", "X", dbptm._reason_key(r.site(a, x, p, "phospho")[1])) for a, x, p in sites}
+        assert len(reasons) == 1, reasons
+        assert "<accession>" in reasons.pop()

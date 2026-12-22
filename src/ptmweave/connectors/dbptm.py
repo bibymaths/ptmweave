@@ -18,6 +18,7 @@ from urllib.parse import quote
 
 import pandas as pd
 
+from ..ids import ACCESSION_IN_TEXT
 from . import info, require_enabled, source_meta
 
 NAME = "dbptm"
@@ -73,6 +74,7 @@ def fetch(cache, types=TYPES, **options) -> list[dict]:
 
 def _reason_key(why: str) -> str:
     """A reason without its row-specific parts, so that the counts stay few."""
+    why = ACCESSION_IN_TEXT.sub("<accession>", why)          # before the digits, which an accession also has
     return re.sub(r"\d+", "n", re.sub(r"'[^']*'", "'…'", why))
 
 

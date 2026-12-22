@@ -95,7 +95,7 @@ Counted by reason in the manifest (`sources.kinase_library.rows_not_used`), neve
   edge from every kinase above the threshold, often dozens; use a strict threshold or `min_evidence`.
 - Only sites in the input are scored (`read` with no sites returns no edges), so `expand="upstream:1"` adds the
   predicted kinases of the input sites, nothing further.
-- Sites on non-canonical isoforms are not mapped (see identifier resolution) and so not scored.
+- Sites on numbered isoforms, `-1` included, are not mapped (see identifier resolution) and so not scored.
 - Phospho-priming (`pp=True`) is not used: neighbouring phosphosites are scored as unmodified residues.
 - ptmlink reproduces the package's batch scores; cells that fall half-way at the third decimal can differ by 0.001
   (ptmlink's `docs/method.md`).

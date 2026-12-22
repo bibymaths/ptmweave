@@ -5,7 +5,7 @@ ptmweave depends on none of the ecosystem's repositories, and none of them impor
 ptmweave. **Nothing here has been applied in another repository**: each proposal is for that repository's owner to
 accept, change or refuse.
 
-"Today" statements were read from the local checkouts on 2026-12-21.
+"Today" statements were read from the local checkouts on 2026-12-21; those on phoskintime and ptmcurve on 2026-12-22.
 
 ## What ptmweave offers every consumer
 
@@ -32,8 +32,10 @@ Join on ids, never on gene names. `gene` is a readable column beside the id.
 
 ## phoskintime
 
-A study folder holds `network/`, a format v1 directory used as it is. Today: no `phoskintime.study.run` was found in
-the local checkout.
+A study folder holds `network/`, a format v1 directory used as it is, and `ids.csv`, the output of `ptmweave map`
+(`phoskintime study map` runs it). Today (`develop`, local): `phoskintime.study.run(path)` reads both. The contract is
+phoskintime's `docs/ecosystem/CONTRACTS.md`, sections 1 and 5. phoskintime refuses a `status` it does not list, so the
+statuses and columns of `map` change only by agreement.
 
 **P-1. Edge sets from `network/`.** phoskintime (or a script in phoskintime-models) derives its edge sets:
 
@@ -92,8 +94,14 @@ format v1 keeps its columns.
 
 ## ptmcurve and chronosptm
 
-They resolve ids once with `ptmweave map --key <col>` and join its rows back on that key, then across tables on `id`. ptmcurve would read the table with `--id-map`; today its
-checkout has no such option. chronosptm has no local checkout here, so nothing about it was checked.
+They resolve ids once with `ptmweave map --key <col>` and join its rows back on that key, then across tables on `id`.
+ptmcurve reads the table with `--id-map` (0.5.0). chronosptm has no local checkout here, so nothing about it was checked.
+
+**W-4. `-1` is not always canonical. Applied in ptmweave 0.3.0:** a site on `ACC-1` has status `isoform`, as in
+ptmcurve and phoskintime (owner's decision, 2026-12-22).
+
+**W-3. Map isoform sites by their sequence window.** Plan only, it needs a new status:
+[proposals/isoform-sites](proposals/isoform-sites.md).
 
 ## phoskintime-vis and phoskintime-ude
 

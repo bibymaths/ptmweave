@@ -3,6 +3,22 @@ All notable changes are listed here, newest first.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-22
+
+### Changed
+- **A site on `ACC-1` is no longer mapped.** It gets status `isoform` (in `build`: `unmapped`), like a site on any other
+  numbered isoform, because UniProt's canonical sequence can be another isoform. ptmcurve 0.5.0 and phoskintime treat it
+  the same way. Proteins are unchanged: `ACC-1` is still the protein `ACC`. The columns and statuses of `map` are
+  unchanged.
+- dbPTM entries on `ACC-1` are counted, not reported (20 sites of the file read on 2026-12-20).
+
+### Fixed
+- dbPTM: rows not used were counted under about 1,500 reasons, one per accession pattern, in the manifest. They are now
+  grouped.
+
+### Documentation
+- A proposal for mapping isoform sites by sequence window (`docs/proposals/isoform-sites.md`); not implemented.
+
 ## [0.2.1] - 2026-12-22
 
 ### Added

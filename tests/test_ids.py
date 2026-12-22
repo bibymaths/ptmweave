@@ -54,7 +54,8 @@ def test_sites_are_checked_against_the_sequence(resolver):
     assert "does not match" in resolver.site("SUBB", "T", 8, "phospho")[1]
     assert "beyond the canonical sequence" in resolver.site("SUBB", "S", 500, "phospho")[1]
     assert "isoform Q9ZZB2-2" in resolver.site("Q9ZZB2-2", "S", 7, "phospho")[1]
-    assert resolver.site("Q9ZZB2-1", "S", 8, "phospho")[0] == "Q9ZZB2-S-8-phospho"
+    sid, why = resolver.site("Q9ZZB2-1", "S", 8, "phospho")          # -1 need not be the canonical sequence
+    assert sid is None and why.startswith("site on isoform Q9ZZB2-1")
     assert "not known" in resolver.site("SUBB", "S", 7, "glowing")[1]
     assert "not a one-letter" in resolver.site("SUBB", "Ser", 7, "phospho")[1]
     assert "not an integer" in resolver.site("SUBB", "S", "x", "phospho")[1]
