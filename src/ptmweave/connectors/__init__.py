@@ -62,3 +62,25 @@ def source_meta(name: str, cache=None, **override) -> dict:
            "score_range": None if e["score_kind"] == "none" else [e.get("score_min"), e.get("score_max")]}
     out.update(override)
     return out
+
+
+_OPTION_NAMES = {
+    "uniprot": (),
+    "omnipath": ("datasets", "licence", "complexes", "exclude_no_redistribution"),
+    "ptmcode": ("files", "include_propagated"),
+    "dbptm": ("types",),
+    "kinet": ("include_unlicensed",),
+    "proteomicsdb": ("category",),
+    "kinase_library": ("from_installed", "min_percentile"),
+}
+
+
+def validate_options(name: str, options: dict) -> None:
+    """Reject unused options before fetching, reading, or consulting a cached index.
+
+    Fetch accepts read-time options too: build passes the same options to both operations.
+    """
+    known = _OPTION_NAMES.get(name, ())
+    extra = sorted(set(options) - set(known))
+    if extra:
+        raise ValueError(f"{name}: unknown option(s) {', '.join(extra)}; known: {', '.join(known) or '(none)'}")

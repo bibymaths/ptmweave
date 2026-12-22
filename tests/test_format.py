@@ -90,3 +90,18 @@ def test_filter_summary_and_exports(small_net, tmp_path):
     doc = small_net.to_cytoscape(tmp_path / "net.cyjs")
     assert json.loads((tmp_path / "net.cyjs").read_text()) == json.loads(json.dumps(doc))
     assert {e["data"]["source"] for e in doc["elements"]["edges"]} <= {n["data"]["id"] for n in doc["elements"]["nodes"]}
+
+
+@pytest.mark.parametrize("table", ["nodes", "edges"])
+@pytest.mark.parametrize("extension", ["parquet", "csv"])
+def test_read_and_check_reject_unknown_columns(small_net, tmp_path, table, extension):
+    d = small_net.write(tmp_path / "net", csv=extension == "csv")
+    frame = getattr(small_net, table).assign(typo="invented")
+    if extension == "parquet":
+        frame.to_parquet(d / f"{table}.parquet", index=False)
+    else:
+        (d / f"{table}.parquet").unlink()
+        frame.to_csv(d / f"{table}.csv", index=False)
+    with pytest.raises(FormatError, match=rf"{table}.*unknown column.*typo"):
+        pw.read(d)
+    assert any(table in p and "typo" in p for p in pw.check(d))

@@ -19,7 +19,7 @@ import re
 
 import pandas as pd
 
-from . import info, source_meta
+from . import info, source_meta, validate_options
 
 NAME = "omnipath"
 INDEXABLE = True      # read() ignores sites and proteins: its table does not depend on the entities
@@ -75,6 +75,7 @@ def meta(cache=None, licence: str = "commercial", **options) -> dict:
 
 def fetch(cache, datasets=None, **options) -> list[dict]:
     """Download the server version, the resource licences and the requested datasets (default: all three)."""
+    validate_options(NAME, options)
     lic = info(NAME)["licence"]
     about = cache.download(NAME, URLS["about"], FILES["about"], licence=lic)
     m = VERSION.search(cache.path(NAME, FILES["about"]).read_text(errors="replace"))
@@ -178,6 +179,7 @@ def read(cache, resolver, sites=None, proteins=None, licence: str = "commercial"
     ``df.attrs["no_redistribution_resources"]`` names the used resources whose licence does not allow redistribution
     (or is composite or unknown), with their ``sharing`` value. ``exclude_no_redistribution=True`` leaves their evidence
     out; ``df.attrs["excluded_resources"]`` then names them."""
+    validate_options(NAME, options)
     mode = _mode(licence)
     exclude = _switch("exclude_no_redistribution", exclude_no_redistribution)
     excluded: dict[str, str] = {}

@@ -103,7 +103,8 @@ def test_datasets_option_and_flags(cache, resolver):
         omnipath.read(cache, resolver, datasets=["kinaseextra"])
     with pytest.raises(ValueError, match="licence"):
         omnipath.read(cache, resolver, licence="ignore")
-    assert len(omnipath.read(cache, resolver, unknown_option=1)) == 11
+    with pytest.raises(ValueError, match="unknown option.*unknown_option"):
+        omnipath.read(cache, resolver, unknown_option=1)
 
 
 def test_meta(cache):

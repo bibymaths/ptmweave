@@ -78,3 +78,11 @@ ptmweave licences network/     # every source, its licence, files and citation
 ```
 
 Before you share a network, read `ptmweave licences`. A network contains the sources' data under their terms.
+
+
+### Input validation
+
+`build` accepts entity columns `uniprot`, `protein`, `gene`, `residue`, `position`, `ptm` and `site` (case and surrounding
+whitespace are normalized). Remove unrelated columns before building; unknown columns raise an error naming the
+column and the accepted names. Unknown connector options are also errors in `build` and `fetch`, including when
+source data is already cached. Every key in `source_options` must name a source selected for that build.

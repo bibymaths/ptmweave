@@ -207,6 +207,10 @@ def read(directory: str | Path) -> Network:
             tables[name] = pd.read_csv(d / f"{name}.csv", dtype={"gene": "string", "reference": "string", "db_version": "string"})
         else:
             raise FormatError(f"{d}: no {name}.parquet or {name}.csv")
+    for name, known in (("nodes", NODE_COLUMNS), ("edges", EDGE_COLUMNS)):
+        extra = sorted(set(tables[name].columns) - set(known))
+        if extra:
+            raise FormatError(f"{d}: {name} has unknown column(s) {', '.join(extra)}; known: {', '.join(known)}")
     counts = dict(manifest.get("counts", {}))
     net = Network(tables["nodes"], tables["edges"], manifest)
     if counts and counts != {"nodes": len(net.nodes), "edges": len(net.edges)}:

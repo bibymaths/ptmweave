@@ -93,7 +93,9 @@ def test_files_option_and_proteins_restriction(cache, resolver):
     assert len(ptmcode.read(cache, resolver, files="between")) == 3
     with pytest.raises(ValueError, match="files"):
         ptmcode.read(cache, resolver, files=["all"])
-    df = ptmcode.read(cache, resolver, proteins=["Q9ZZA1", "Q9ZZB2"], unknown_option=1)
+    with pytest.raises(ValueError, match="unknown option.*unknown_option"):
+        ptmcode.read(cache, resolver, unknown_option=1)
+    df = ptmcode.read(cache, resolver, proteins=["Q9ZZA1", "Q9ZZB2"])
     assert set(pairs(df)) == set(EXPECTED) - {("Q9ZZC3-T-2-phospho", "Q9ZZC3-Y-5-phospho"),
                                               ("Q9ZZB2-S-19-phospho", "Q9ZZD4-S-3-phospho"),
                                               ("Q9ZZB2-S-8-phospho", "Q9ZZE5-S-4-phospho")}

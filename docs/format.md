@@ -102,5 +102,7 @@ folder. It changes only when the format changes.
 
 ## Versioning
 
+`read()` and `check` reject unknown node or edge columns in both parquet and CSV tables; extra columns are not silently discarded.
+
 The major version is in `format`. A reader refuses a format it does not know. Adding optional manifest keys keeps the
 format at 1. Changing or removing a column needs format 2.

@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from . import info, source_meta
+from . import info, source_meta, validate_options
 
 NAME = "uniprot"
 FILE = "uniprot_human_reviewed.tsv.gz"
@@ -22,6 +22,7 @@ def meta(cache=None, **options) -> dict:
 
 
 def fetch(cache, **options) -> list[dict]:
+    validate_options(NAME, options)
     return [cache.download(NAME, URL, FILE, params=PARAMS, licence=info(NAME)["licence"],
                            version_header="X-UniProt-Release")]
 
@@ -29,6 +30,7 @@ def fetch(cache, **options) -> list[dict]:
 def read(cache, resolver=None, **options) -> pd.DataFrame:
     """The mapping table: uniprot, entry_name, gene, synonyms, sequence. An entry with several primary gene names
     keeps the first as ``gene`` and the others as synonyms."""
+    validate_options(NAME, options)
     from ..index import table
 
     return table(cache, NAME, FILE, _parse)

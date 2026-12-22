@@ -27,7 +27,7 @@ import pyarrow.compute as pc
 from pyarrow import csv as pacsv
 
 from ..network import EDGE_COLUMNS
-from . import info, source_meta
+from . import info, source_meta, validate_options
 
 NAME = "ptmcode"
 INDEXABLE = True      # proteins only skips rows early; the rows kept for an entity do not depend on it
@@ -82,6 +82,7 @@ def meta(cache=None, **options) -> dict:
 def fetch(cache, files=None, **options) -> list[dict]:
     """Download the association files. The version is the release named in the file's first comment line
     (e.g. "Sept 17, 2014; PTMcode v2"), otherwise the Last-Modified header."""
+    validate_options(NAME, options)
     licence = info(NAME)["licence"]
     records = []
     for key in _files(files):
@@ -116,6 +117,7 @@ def read(cache, resolver, sites=None, proteins=None, files=None, include_propaga
     which a PTM was propagated from an ortholog (default False). ``proteins``: if given, rows whose two proteins are
     not both among them are skipped (the build would drop them). Rows not used are counted by reason in
     ``df.attrs["dropped"]``."""
+    validate_options(NAME, options)
     wanted = set(proteins) if proteins is not None else None
     licence = info(NAME)["licence"]
     dropped: dict[str, int] = {}

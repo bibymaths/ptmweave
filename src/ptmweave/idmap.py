@@ -7,11 +7,10 @@ from pathlib import Path
 
 import pandas as pd
 
-from .build import _cell, _read_entities, _separator, load_resolver
+from .build import INPUT_COLUMNS, _cell, _read_entities, _separator, load_resolver
 from .cache import Cache
 from .ids import isoform_site, ptm_name, site_id
 
-INPUT_COLUMNS = ("uniprot", "protein", "gene", "residue", "position", "ptm", "site")
 COLUMNS = ["input_row", "input", "id", "accession", "gene", "residue", "position", "ptm", "status", "reason"]
 STATUSES = ("ok", "unknown", "isoform", "ambiguous_gene", "residue_mismatch")
 

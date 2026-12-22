@@ -19,7 +19,7 @@ from urllib.parse import quote
 import pandas as pd
 
 from ..cache import OfflineError
-from . import info, source_meta
+from . import info, source_meta, validate_options
 
 NAME = "proteomicsdb"
 URL = "https://www.proteomicsdb.org/proteomicsdb/logic/api/proteinexpression.xsodata"
@@ -71,6 +71,7 @@ def fetch(cache, proteins=(), category: str = CATEGORY, **options) -> list[dict]
     """Download the expression profile of each protein not yet cached for ``category``, one request at a time.
     A protein whose request fails is not cached; it is listed in a :class:`FetchWarning` and returned as a record with
     ``error`` (and no sha256), so the other proteins are still fetched."""
+    validate_options(NAME, options)
     out, failed = [], []
     for acc in sorted(set(proteins or ())):
         file = file_name(acc, category) if _ACCESSION.match(acc) else None
@@ -103,6 +104,7 @@ def read(cache, resolver=None, proteins=(), category: str = CATEGORY, **options)
     NORMALIZED_INTENSITY of the response, apparently on a log10 scale) and expressed (the protein has a result for
     that tissue with an intensity value: ProteomicsDB detected it there; no threshold is applied). Proteins with no cached response are listed
     in ``df.attrs["no_data"]``; a protein whose response has no results has no rows and is not listed."""
+    validate_options(NAME, options)
     slug = _slug(category)
     if proteins:
         wanted = sorted(set(proteins))

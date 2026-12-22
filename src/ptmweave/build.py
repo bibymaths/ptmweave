@@ -19,6 +19,8 @@ from .cache import Cache
 from .ids import ACCESSION_IN_TEXT, Resolver, parse_id
 from .network import EDGE_COLUMNS, EVIDENCE, FORMAT, Network
 
+INPUT_COLUMNS = ("uniprot", "protein", "gene", "residue", "position", "ptm", "site")
+
 _EDGE_KEY = ["source_id", "target_id", "edge_type"]
 UPSTREAM_TYPES = ("enzyme->site", "tf->gene")       # the directed edge types that `expand="upstream:1"` follows
 
@@ -59,6 +61,9 @@ def _cell(row, col):
 def resolve_entities(df: pd.DataFrame, resolver: Resolver) -> tuple[set, set, list[dict]]:
     """(protein ids, site ids, unmapped). Columns: ``uniprot`` or ``gene`` (or ``protein``); for a site ``residue``,
     ``position`` and ``ptm``, or ``site`` such as ``S15`` with ``ptm``."""
+    extra = [c for c in df.columns if c not in INPUT_COLUMNS]
+    if extra:
+        raise ValueError(f"unknown column(s) {', '.join(extra)}; known: {', '.join(INPUT_COLUMNS)}")
     if not {"uniprot", "gene", "protein"} & set(df.columns):
         raise ValueError("the entity table needs a column uniprot, gene or protein")
     proteins, sites, unmapped = set(), set(), []
@@ -194,8 +199,12 @@ def build(entities, sources: list[str] | None = None, *, min_evidence: str | Non
     unknown = set(min_score) - set(names)
     if unknown:
         raise ValueError(f"min_score names sources not in the build: {sorted(unknown)}")
+    unknown = set(source_options) - set(names)
+    if unknown:
+        raise ValueError(f"source_options names sources not in the build: {sorted(unknown)}")
     for n in names:
         connectors.require_enabled(n)
+        connectors.validate_options(n, source_options.get(n, {}))
         if connectors.info(n)["kind"] not in ("edges", "sites"):
             raise ValueError(f"{n} gives {connectors.info(n)['kind']}, not edges or sites; it cannot be a network source")
     site_names = [n for n in names if connectors.info(n)["kind"] == "sites"]

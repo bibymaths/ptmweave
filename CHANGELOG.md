@@ -3,6 +3,12 @@ All notable changes are listed here, newest first.
 
 ## [Unreleased]
 
+### Changed
+- **Breaking:** `build` rejects unknown entity columns, unknown connector options and `source_options` for sources
+  not in the build. `fetch` also rejects unknown connector options. Previously these were silently ignored; errors
+  now name the misspelt field and list the known fields or options.
+- `read` and `check` reject extra node or edge columns instead of silently dropping them. Network format remains v1.
+
 ## [0.3.0] - 2026-12-22
 
 ### Changed

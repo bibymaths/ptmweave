@@ -148,3 +148,16 @@ def test_rows_not_used_are_grouped_by_reason():
     assert got == {"enzsub: ambiguous gene symbol: <accession>, <accession>": 4,
                    "enzsub: substrate: residue Rn does not match the canonical sequence of <accession> (Sn)": 2,
                    "enzsub: substrate: residue Tn does not match the canonical sequence of <accession> (Kn)": 1}
+
+
+@pytest.mark.parametrize("column", ["sites", "postion"])
+def test_build_rejects_unknown_entity_columns(cache, column):
+    import pandas as pd
+    entities = pd.DataFrame({"uniprot": ["Q9ZZA1"], column: ["S15"]})
+    with pytest.raises(ValueError, match=rf"unknown column.*{column}.*known:"):
+        build(entities, sources=["fake"], cache=cache)
+
+
+def test_build_rejects_options_for_unused_source(cache):
+    with pytest.raises(ValueError, match="source_options names sources not in the build.*omnipth"):
+        build(ENTITIES, sources=["fake"], cache=cache, source_options={"omnipth": {}})

@@ -23,7 +23,7 @@ import zipfile
 
 import pandas as pd
 
-from . import info, require_enabled, source_meta
+from . import info, require_enabled, source_meta, validate_options
 
 NAME = "kinet"
 INDEXABLE = True      # read() ignores sites and proteins
@@ -47,6 +47,7 @@ def meta(cache=None, include_unlicensed: bool = False, **options) -> dict:
 
 
 def fetch(cache, **options) -> list[dict]:
+    validate_options(NAME, options)
     require_enabled(NAME)
     rec = cache.download(NAME, URL, FILE, licence=info(NAME)["licence"], version=VERSION)
     md5 = hashlib.md5(cache.path(NAME, FILE).read_bytes(), usedforsecurity=False).hexdigest()
@@ -68,6 +69,7 @@ def _table(cache) -> pd.DataFrame:
 
 def read(cache, resolver, sites=None, proteins=None, include_unlicensed: bool = False, **options) -> pd.DataFrame:
     """The interactions as format v1 ``enzyme->site`` edges (phosphorylation), plus source_gene and target_gene."""
+    validate_options(NAME, options)
     require_enabled(NAME)
     version = (cache.record(NAME, FILE) or {}).get("version") or VERSION
     dropped: dict[str, int] = {}

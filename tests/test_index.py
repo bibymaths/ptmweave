@@ -80,3 +80,11 @@ def test_targets_filter_reads_only_those_rows(cache):
     none, _ = index.read(cache, "omnipath", omnipath, r, fp, {}, targets=set())
     assert none.empty and list(none.columns) == list(full.columns)
     assert some.attrs["dropped"] == full.attrs["dropped"]
+
+
+@pytest.mark.parametrize("use_index,use_graph", [(False, False), (True, False), (True, True)])
+def test_build_refuses_unknown_options_even_with_warm_cache(cache, use_index, use_graph):
+    _build(cache, use_index=use_index, use_graph=use_graph)
+    with pytest.raises(ValueError, match="omnipath: unknown option.*exclude_no_redistributon"):
+        _build(cache, use_index=use_index, use_graph=use_graph,
+               source_options={"omnipath": {"exclude_no_redistributon": True}})

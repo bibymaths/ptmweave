@@ -19,7 +19,7 @@ from urllib.parse import quote
 import pandas as pd
 
 from ..ids import ACCESSION_IN_TEXT
-from . import info, require_enabled, source_meta
+from . import info, require_enabled, source_meta, validate_options
 
 NAME = "dbptm"
 BASE_URL = "https://biomics.lab.nycu.edu.tw/dbPTM/download/experiment/"
@@ -67,6 +67,7 @@ def meta(cache=None, **options) -> dict:
 
 
 def fetch(cache, types=TYPES, **options) -> list[dict]:
+    validate_options(NAME, options)
     require_enabled(NAME)
     return [cache.download(NAME, url(t), file(t), licence=info(NAME)["licence"], version_header="Last-Modified")
             for t in _types(types)]
@@ -91,6 +92,7 @@ def _rows(path):
 def read(cache, resolver, sites=None, proteins=None, types=TYPES, **options) -> pd.DataFrame:
     """The cached sites: id, uniprot, residue, position, ptm, reference. Rows not used are counted by reason in
     ``attrs["dropped"]``. With ``proteins``, only sites on those accessions are kept (the others are counted)."""
+    validate_options(NAME, options)
     require_enabled(NAME)
     wanted = set(proteins) if proteins is not None else None
     out, dropped = {}, Counter()
