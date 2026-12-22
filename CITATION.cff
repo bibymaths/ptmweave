@@ -21,6 +21,9 @@ identifiers:
   - type: doi
     value: 10.5281/zenodo.25508332
     description: "ptmweave 0.2.1 (Zenodo)"
+  - type: doi
+    value: 10.5281/zenodo.25526416
+    description: "ptmweave 0.3.0 (Zenodo)"
 repository-code: "https://github.com/bibymaths/ptmweave"
 license: BSD-3-Clause
 version: 0.3.0
