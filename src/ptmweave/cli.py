@@ -95,7 +95,7 @@ def cmd_build(args) -> int:
 def cmd_map(args) -> int:
     from .idmap import map_entities
 
-    out = map_entities(args.entities, mapping=args.mapping, cache=args.cache, offline=args.offline)
+    out = map_entities(args.entities, key=args.key, mapping=args.mapping, cache=args.cache, offline=args.offline)
     out.to_csv(args.output, index=False)
     counts = out["status"].value_counts()
     print(f"{len(out)} rows: " + ", ".join(f"{k} {v}" for k, v in counts.items()))
@@ -123,7 +123,7 @@ def cmd_check(args) -> int:
 def cmd_licences(args) -> int:
     from pathlib import Path
 
-    from ._format import FORMAT
+    from ._format import FORMAT, resource_lines
 
     m = json.loads((Path(args.directory) / "manifest.json").read_text())   # no tables needed: fast, no pandas
     if m.get("format") != FORMAT:
@@ -138,6 +138,8 @@ def cmd_licences(args) -> int:
     for name, s in m["sources"].items():
         print(f"\n{name}: {s['title']}, version {s.get('version') or 'not given'}")
         print(f"  licence: {s['licence']} ({s['licence_url']})")
+        for line in resource_lines(name, s):
+            print(f"  {line}")
         if s.get("citation"):
             print(f"  cite: {s['citation']}")
         for f in s.get("files", []):
@@ -200,6 +202,7 @@ def parser() -> argparse.ArgumentParser:
     p = sub.add_parser("map", help="map genes, accessions and sites to canonical ids, one row per input row")
     p.add_argument("entities", help="CSV or TSV: uniprot, protein or gene; residue, position, ptm (or site) for sites")
     p.add_argument("-o", "--output", required=True, help="the id table to write (CSV)")
+    p.add_argument("--key", metavar="COL", help="an input column to copy into the output, so that you can join on it")
     p.add_argument("--mapping", help="identifier mapping table instead of the cached UniProt table")
     p.add_argument("--cache", help=cache_help)
     p.add_argument("--offline", action="store_true", help="use only cached files")

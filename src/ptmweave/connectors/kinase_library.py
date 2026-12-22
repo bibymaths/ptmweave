@@ -2,7 +2,7 @@
 
 ptmlink reads the Kinase Library's matrices and reference phosphoproteome from the source distribution of the
 ``kinase-library`` package, which it downloads into the cache (``fetch``; the package itself is never installed or
-imported). ptmlink is not a ptmweave dependency: ``pip install ptmlink``. Licence of the data: CC BY-NC-SA 3.0: opt-in,
+imported). ptmlink comes with the ``kinase`` extra: ``pip install "ptmweave[kinase]"``. Licence of the data: CC BY-NC-SA 3.0: opt-in,
 non-commercial.
 
 The edges are ptmlink's own rows (``source_db = "kinase_library"``, one per kinase and site): they are checked, not
@@ -25,8 +25,8 @@ from . import info, source_meta
 NAME = "kinase_library"
 FILE = "kinase_library.json"
 LIBRARY_VERSION = "1.8.0"      # the version ptmlink's parity with the package is verified against
-INSTALL_HINT = ("the Kinase Library source needs ptmlink (Python 3.11 or newer), which is not a ptmweave dependency: "
-                "`pip install ptmlink` (https://github.com/bibymaths/ptmlink)")
+INSTALL_HINT = ('the Kinase Library source needs ptmlink: `pip install "ptmweave[kinase]"` '
+                "(https://github.com/bibymaths/ptmlink)")
 MIN_PERCENTILE = 90.0          # the package's own default percentile_promiscuity_threshold; a convenience only
 LABELS = ["source_gene", "target_gene"]
 # ptmlink's reason codes -> the reasons counted in the manifest; a code not listed is counted under its own name

@@ -82,8 +82,7 @@ record does not accept non-commercial share-alike data.
 **I-1. `kinase_library` through `ptmlink.score`. Applied in ptmweave** (2026-12-21), after ptmlink reported its two
 checks. ptmlink's edges are used as they arrive (`source_db = "kinase_library"`, one per kinase and site), a kinase
 without an accession is resolved here by gene name, and `sources.kinase_library` records ptmlink's version and commit
-and the Kinase Library sha256. Still open: ptmlink is not on PyPI, so ptmweave names it in no extra and CI skips the
-scoring tests.
+and the Kinase Library sha256. ptmlink 0.1.0 is on PyPI; ptmweave installs it with the `kinase` extra.
 
 ptmlink's `score_kind` edge column is checked and not kept: ptmweave records `score_kind` per source in the manifest, so
 format v1 keeps its columns.
@@ -93,7 +92,7 @@ format v1 keeps its columns.
 
 ## ptmcurve and chronosptm
 
-They resolve ids once with `ptmweave map` and join on `id`. ptmcurve would read the table with `--id-map`; today its
+They resolve ids once with `ptmweave map --key <col>` and join its rows back on that key, then across tables on `id`. ptmcurve would read the table with `--id-map`; today its
 checkout has no such option. chronosptm has no local checkout here, so nothing about it was checked.
 
 ## phoskintime-vis and phoskintime-ude

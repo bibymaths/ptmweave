@@ -32,11 +32,11 @@ read. This is not legal advice.
 
 ## Install and fetch
 
-Scoring is ptmlink's. It is not a ptmweave dependency; its only runtime dependency is `pyarrow`, and it runs on
-Python 3.11 and newer. ptmlink is not on PyPI yet, so build it from a checkout (needs Rust):
+Scoring is ptmlink's, installed with the `kinase` extra (`ptmlink>=0.1`; its only runtime dependency is `pyarrow`, and
+it runs on Python 3.11 and newer):
 
 ```bash
-git clone https://github.com/bibymaths/ptmlink && pip install ./ptmlink/ptmlink-py    # or: pip install ptmlink, once released
+pip install "ptmweave[kinase]"
 ptmweave fetch kinase_library
 ```
 
@@ -102,7 +102,8 @@ Counted by reason in the manifest (`sources.kinase_library.rows_not_used`), neve
 
 ## What was run
 
-The tests score an **invented** library through ptmlink's API; CI skips them until ptmlink is on PyPI. On 2026-12-21,
+The tests score an **invented** library through ptmlink's API. On 2026-12-22 the tests and the live test passed with
+ptmlink 0.1.0 from PyPI. On 2026-12-21,
 with ptmlink 0.1.0 (commit `604dc15`): the live test passed, and on 18 real input sites the connector gave the same 843
 (kinase, site) pairs with the same percentiles as ptmweave 0.1.0's connector with `kinase-library` 1.8.0. No kinase
 without an accession occurs in the real library, so that path is tested on invented data only.

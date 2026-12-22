@@ -43,11 +43,10 @@ build that uses one says so.
 ```bash
 pip install ptmweave                    # pandas, pyarrow, networkx, platformdirs, requests, jsonschema
 pip install "ptmweave[plot]"            # + matplotlib, for net.plot()
-pip install ptmlink                     # optional, for the Kinase Library source (needs pyarrow only)
+pip install "ptmweave[kinase]"           # + ptmlink, for the Kinase Library source (its data: CC BY-NC-SA 3.0)
 ```
 
-Python 3.11 to 3.14. ptmlink is not on PyPI yet: until it is, build it from a
-[checkout](https://github.com/bibymaths/ptmlink) (`cd ptmlink-py && pip install .`, needs Rust).
+Python 3.11 to 3.14.
 
 ## Quick start
 
@@ -76,7 +75,7 @@ same = pw.read("network/")
 ptmweave fetch uniprot && ptmweave fetch omnipath
 ptmweave build sites.csv -o network/ --sources omnipath --min-evidence curated --expand upstream:1
 ptmweave show network/ ; ptmweave check network/ ; ptmweave licences network/
-ptmweave map sites.csv -o idmap.csv              # canonical ids, one row per input row
+ptmweave map sites.csv -o idmap.csv              # canonical ids, one row per input row (--key COL to join on)
 ```
 
 Downloads go to the user cache folder (`ptmweave cache-dir` shows it); `--offline` uses only what is cached.

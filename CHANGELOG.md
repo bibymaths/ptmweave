@@ -3,6 +3,16 @@ All notable changes are listed here, newest first.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-22
+
+### Added
+- The `kinase` extra: `pip install "ptmweave[kinase]"` installs ptmlink (`>=0.1`, now on PyPI). CI runs the Kinase
+  Library tests with it.
+- `ptmweave map --key <col>` and `pw.map(..., key=)`: a column of your own, copied to the output as written, to join on.
+- OmniPath: `sources.omnipath.no_redistribution_resources` names each resource behind the `no_redistribution` flag
+  and the edges it supports; `ptmweave licences` and `summary()` print them.
+- OmniPath option `exclude_no_redistribution`: build without those resources; `excluded_resources` records them.
+
 ## [0.2.0] - 2026-12-21
 
 ### Added

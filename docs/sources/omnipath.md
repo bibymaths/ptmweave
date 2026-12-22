@@ -62,7 +62,33 @@ table appears as `<name>: licence not confirmed`). `read` also sets `df.attrs["l
 - `non_commercial`: any kept resource is non-commercial or not confirmed;
 - `no_redistribution`: any kept resource has `sharing` `noderiv`, `composite` or unknown.
 
-The build copies these flags into the manifest's licence summary. Recording a licence is not legal advice; check each
+The build copies these flags into the manifest's licence summary.
+
+### Resources that do not allow redistribution
+
+`sources.omnipath.no_redistribution_resources` in the manifest names each resource behind the `no_redistribution` flag,
+with its `sharing` value and the number of the network's edges it supports:
+
+```json
+"no_redistribution_resources": {"DIP": {"sharing": "noderiv", "edges": 9}}
+```
+
+`ptmweave licences <dir>` and `net.summary()` print the same. To build without them:
+
+```bash
+ptmweave build entities.csv --sources omnipath --option omnipath.exclude_no_redistribution=true -o network/
+```
+
+```python
+pw.build(entities, sources=["omnipath"], source_options={"omnipath": {"exclude_no_redistribution": True}})
+```
+
+Their evidence is left out: resource names, PMIDs, scores and signs come from the remaining resources, and an edge with
+no other resource is dropped and counted. `sources.omnipath.excluded_resources` records what was excluded. This removes
+only what stands in the way of redistribution as OmniPath records it; attribution and share-alike terms still apply, and
+`academic` mode stays non-commercial. On 2026-12-22, with files downloaded on 2026-12-20 and the default mode, the one
+such resource used was DIP (`noderiv`); in a 40-entity test build it supported 9 of 1,728 edges and excluding it lost no
+edge. Recording a licence is not legal advice; check each
 resource's terms before relying on them.
 
 ## How it is fetched

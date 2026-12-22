@@ -29,8 +29,8 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with: { enable-cache: false }   # a release is never built from a cache another workflow wrote
       - run: uv python install 3.11 3.14
-      - run: uv run --locked --extra dev --extra plot --python 3.11 pytest -q -rs
-      - run: uv run --locked --extra dev --extra plot --python 3.14 pytest -q -rs
+      - run: uv run --locked --extra dev --extra plot --extra kinase --python 3.11 pytest -q -rs
+      - run: uv run --locked --extra dev --extra plot --extra kinase --python 3.14 pytest -q -rs
       - run: python3 tools/check_public_safe.py
 
   build:

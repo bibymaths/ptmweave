@@ -1,5 +1,5 @@
 """Kinase Library connector, through ptmlink's real Python API on an invented library (tests/fixtures/kinase_library).
-No Kinase Library value is used. ptmlink is not on PyPI yet: without it, the tests that score are skipped."""
+No Kinase Library value is used. Without ptmlink (the `kinase` extra), the tests that score are skipped."""
 import shutil
 import sys
 

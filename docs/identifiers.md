@@ -26,8 +26,18 @@ ptmweave map entities.csv -o idmap.csv      # uses the cached UniProt table; --m
 table = pw.map("entities.csv")              # or a DataFrame
 ```
 
+To join the table back to your data, name a column of your own as the key (a row or sample id) instead of relying on
+row order:
+
+```bash
+ptmweave map entities.csv --key sample_id -o idmap.csv      # or pw.map(entities, key="sample_id")
+```
+
+The key is the first output column, under its own name, with its values as written. It may not be empty, it need not be
+unique, and it cannot be one of the input or output columns below.
+
 Input columns: `uniprot`, `protein` or `gene`; for a site `residue`, `position` and `ptm`, or `site` (such as `S15`)
-with `ptm`. **Any other column is an error.**
+with `ptm`. **Any other column than these and the key is an error.**
 
 One output row per input row, in order:
 

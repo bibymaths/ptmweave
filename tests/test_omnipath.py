@@ -198,3 +198,74 @@ def test_complex_with_an_unmapped_member_is_not_used(cache, resolver):
     assert _proteins(resolver, "COMPLEX:Q9ZZA1_Q9ZZD4", "source") == ([("Q9ZZA1", "KINA"), ("Q9ZZD4", "REGD")], None)
     members, why = _proteins(resolver, "COMPLEX:Q9ZZA1_P99999", "source")
     assert members == [] and why.startswith("source is a complex with a member that does not map")
+
+
+# ---------- resources that set no_redistribution ----------
+
+def test_resources_that_set_no_redistribution_are_named(cache, resolver):
+    df = omnipath.read(cache, resolver)
+    assert df.attrs["no_redistribution_resources"] == {"ResND": "noderiv"}
+    assert "excluded_resources" not in df.attrs
+    academic = omnipath.read(cache, resolver, licence="academic").attrs["no_redistribution_resources"]
+    assert academic == {"FakeComposite": "composite", "ResND": "noderiv", "ResUnknown": "unknown"}
+
+
+@pytest.mark.parametrize("value", [True, "true", "TRUE"])
+def test_exclude_no_redistribution(cache, resolver, value):
+    before = edges(omnipath.read(cache, resolver))
+    df = omnipath.read(cache, resolver, exclude_no_redistribution=value)
+    assert set(before) - set(edges(df)) == {("Q9ZZD4", "Q9ZZA1", "protein-protein")}       # its only resource: ResND
+    assert df.attrs["excluded_resources"] == {"ResND": "noderiv"}
+    assert df.attrs["no_redistribution_resources"] == {}
+    assert df.attrs["licence_flags"]["no_redistribution"] is False
+    assert df.attrs["dropped"]["omnipath: every resource excluded (no redistribution)"] == 1
+
+
+def test_exclusion_removes_only_the_excluded_evidence(cache, resolver):
+    df = omnipath.read(cache, resolver, licence="academic", exclude_no_redistribution=True)
+    e = edges(df)
+    assert e[("Q9ZZC3", "Q9ZZB2", "tf->gene")].licence == "CC BY 4.0"                      # FakeComposite left out
+    assert ("Q9ZZA1", "Q9ZZB2-S-19-phospho", "enzyme->site") not in e                      # only ResUnknown
+    assert set(df.attrs["excluded_resources"]) == {"FakeComposite", "ResND", "ResUnknown"}
+    assert df.attrs["unconfirmed_resources"] == []
+
+
+@pytest.mark.parametrize("value", ["yes", "1", "", None, 1])
+def test_exclude_option_takes_true_or_false_only(cache, resolver, value):
+    with pytest.raises(ValueError, match="exclude_no_redistribution"):
+        omnipath.read(cache, resolver, exclude_no_redistribution=value)
+
+
+@pytest.mark.parametrize("how", [{}, {"use_graph": False}, {"use_index": False}])
+def test_manifest_reports_and_excludes_resources(cache, tmp_path, how):
+    entities = pd.DataFrame({"gene": ["REGD", "KINA"]})          # the ResND edge lies between these two
+    net = build(entities, sources=["omnipath"], cache=cache, **how)
+    src = net.manifest["sources"]["omnipath"]
+    assert src["no_redistribution_resources"] == {"ResND": {"sharing": "noderiv", "edges": 1}}
+    assert "excluded_resources" not in src and net.manifest["licences"]["no_redistribution"] is True
+    text = net.summary(print_it=False)
+    assert "ResND (noderiv, 1 edge)" in text
+
+    without = build(entities, sources=["omnipath"], cache=cache, **how,
+                    source_options={"omnipath": {"exclude_no_redistribution": "true"}})
+    src = without.manifest["sources"]["omnipath"]
+    assert src["excluded_resources"] == {"ResND": "noderiv"} and src["no_redistribution_resources"] == {}
+    assert without.manifest["licences"]["no_redistribution"] is False
+    assert len(without.edges) == len(net.edges) - 1
+    assert "excluded from omnipath: ResND (noderiv)" in without.summary(print_it=False)
+    assert pw.check(without.write(tmp_path / "n")) == []
+
+
+def test_resources_behind_no_edge_of_the_network_are_still_named(cache):
+    net = build(pd.DataFrame({"gene": ["SUBB"]}), sources=["omnipath"], cache=cache)
+    assert net.manifest["sources"]["omnipath"]["no_redistribution_resources"] == \
+        {"ResND": {"sharing": "noderiv", "edges": 0}}
+
+
+def test_licences_command_names_the_resources(cache, tmp_path, capsys):
+    from ptmweave.cli import main
+
+    net = tmp_path / "net"
+    build(pd.DataFrame({"gene": ["REGD", "KINA"]}), sources=["omnipath"], cache=cache).write(net)
+    assert main(["licences", str(net)]) == 0
+    assert "ResND (noderiv, 1 edge)" in capsys.readouterr().out

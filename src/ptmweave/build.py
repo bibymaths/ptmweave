@@ -19,6 +19,7 @@ from .cache import Cache
 from .ids import Resolver, parse_id
 from .network import EDGE_COLUMNS, EVIDENCE, FORMAT, Network
 
+_EDGE_KEY = ["source_id", "target_id", "edge_type"]
 UPSTREAM_TYPES = ("enzyme->site", "tf->gene")       # the directed edge types that `expand="upstream:1"` follows
 
 
@@ -28,6 +29,10 @@ class NonCommercialWarning(UserWarning):
 
 # ---------- entities ----------
 
+def _separator(path: Path) -> str:
+    return "\t" if path.suffix.lower() in (".tsv", ".tab", ".txt") else ","
+
+
 def _read_entities(entities) -> tuple[pd.DataFrame, dict]:
     if isinstance(entities, pd.DataFrame):
         df = entities.copy()
@@ -36,8 +41,7 @@ def _read_entities(entities) -> tuple[pd.DataFrame, dict]:
     else:
         path = Path(entities)
         raw = path.read_bytes()
-        sep = "\t" if path.suffix.lower() in (".tsv", ".tab", ".txt") else ","
-        df = pd.read_csv(path, sep=sep, dtype=str)
+        df = pd.read_csv(path, sep=_separator(path), dtype=str)
         name = path.name
     df.columns = [str(c).strip().lower() for c in df.columns]
     return df, {"file": name, "sha256": hashlib.sha256(raw).hexdigest(), "rows": len(df)}
@@ -209,7 +213,7 @@ def build(entities, sources: list[str] | None = None, *, min_evidence: str | Non
     covered = proteins | {parse_id(s)["uniprot"] for s in sites}
 
     # edges
-    frames, labels = [], {}
+    frames, labels, support = [], {}, {}
     for n in names:
         mod = connectors.module(n)
         opts = source_options.get(n, {})
@@ -239,6 +243,10 @@ def build(entities, sources: list[str] | None = None, *, min_evidence: str | Non
             meta["complexes"] = dict(e.attrs["complexes"])
         if e.attrs.get("unconfirmed_resources"):
             meta["unconfirmed_resources"] = list(e.attrs["unconfirmed_resources"])
+        if "excluded_resources" in e.attrs:
+            meta["excluded_resources"] = dict(e.attrs["excluded_resources"])
+        if "no_redistribution_resources" in e.attrs:
+            support[n] = (dict(e.attrs["no_redistribution_resources"]), e[[*_EDGE_KEY, "resources"]])
         manifest_sources[n] = meta
         if meta["non_commercial"]:
             msg = f"{meta['title']} is in this network: {meta['licence']}; its data may not be used commercially"
@@ -280,6 +288,13 @@ def build(entities, sources: list[str] | None = None, *, min_evidence: str | Non
         raise ValueError("expressed_in filters the regulators added by expand; it needs expand='upstream:1'")
     edges = pd.concat([core, added], ignore_index=True).drop_duplicates(
         subset=["source_id", "target_id", "edge_type", "source_db"])
+
+    # which resources stand in the way of redistribution, and how many of this network's edges each is behind
+    for n, (blocking, rows_of) in support.items():
+        mine = edges.loc[edges["source_db"] == n, _EDGE_KEY].merge(rows_of.drop_duplicates(_EDGE_KEY), on=_EDGE_KEY)
+        behind = mine["resources"].str.split(";").explode().value_counts()
+        manifest_sources[n]["no_redistribution_resources"] = {
+            r: {"sharing": sharing, "edges": int(behind.get(r, 0))} for r, sharing in blocking.items()}
 
     # nodes
     input_ids = proteins | sites

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from ._format import FORMAT
+from ._format import FORMAT, resource_lines
 from .ids import parse_id
 
 NODE_COLUMNS = ["id", "kind", "uniprot", "gene", "residue", "position", "ptm", "in_input"]
@@ -100,6 +100,8 @@ class Network:
             lines.append("  NON-COMMERCIAL: some data in this network may not be used commercially")
         if lic.get("no_redistribution"):
             lines.append("  NO-REDISTRIBUTION: some data may not be redistributed, or their terms are unknown")
+        for name, src in self.manifest.get("sources", {}).items():
+            lines += [f"  {line}" for line in resource_lines(name, src)]
         lines += [f"  note: {n}" for n in lic.get("notes", [])]
         text = "\n".join(lines)
         if print_it:

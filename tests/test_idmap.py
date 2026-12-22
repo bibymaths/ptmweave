@@ -113,3 +113,39 @@ def test_build_accepts_float_positions_from_a_dataframe(cache):
     df = pd.DataFrame({"gene": ["SUBB", "KINA"], "residue": ["S", None], "position": [8, None], "ptm": ["p", None]})
     net = pw.build(df, sources=["omnipath"], cache=cache)
     assert net.manifest["unmapped"] == []
+
+
+# ---------- a key column, so callers join by key ----------
+
+def test_key_column_is_passed_through_first_and_as_written(cache, tmp_path):
+    f = tmp_path / "e.csv"
+    f.write_text("Sample_ID,gene\n007,KINA\nNA,NOPE1\n007,SUBB\n")
+    out = pw.map(f, key="Sample_ID", cache=cache)
+    assert list(out.columns) == ["Sample_ID", *COLUMNS]
+    assert out["Sample_ID"].tolist() == ["007", "NA", "007"]              # verbatim; keys need not be unique
+    assert out["status"].tolist() == ["ok", "unknown", "ok"]
+
+
+def test_key_from_a_dataframe_keeps_its_values(cache):
+    df = pd.DataFrame({"row": [30, 10], "gene": ["SUBB", "KINA"]}, index=[5, 9])
+    out = pw.map(df, key="row", cache=cache)
+    assert out["row"].tolist() == [30, 10] and out["id"].tolist() == ["Q9ZZB2", "Q9ZZA1"]
+
+
+@pytest.mark.parametrize("key, frame, message", [
+    ("sample", {"gene": ["KINA"]}, "no column"),
+    ("gene", {"gene": ["KINA"]}, "cannot be the key"),
+    ("status", {"status": ["a"], "gene": ["KINA"]}, "cannot be the key"),
+    ("k", {"k": [None], "gene": ["KINA"]}, "empty"),
+    ("k", {"k": [" "], "gene": ["KINA"]}, "empty"),
+])
+def test_a_bad_key_is_an_error(cache, key, frame, message):
+    with pytest.raises(ValueError, match=message):
+        pw.map(pd.DataFrame(frame), key=key, cache=cache)
+
+
+def test_cli_key(cache, tmp_path):
+    f, out = tmp_path / "e.csv", tmp_path / "m.csv"
+    f.write_text("uid,gene\nx1,KINA\n")
+    assert main(["map", str(f), "-o", str(out), "--key", "uid", "--cache", str(cache.root), "--offline"]) == 0
+    assert pd.read_csv(out).columns.tolist() == ["uid", *COLUMNS]

@@ -105,6 +105,24 @@ def _purpose(lic: dict | None) -> str:
     return "unconfirmed"
 
 
+def _sharing(lic: dict | None) -> str:
+    """The licence's ``sharing`` value as OmniPath gives it, or "unknown"."""
+    return (lic or {}).get("sharing") or "unknown"
+
+
+def _may_redistribute(lic: dict | None) -> bool:
+    return _sharing(lic) in ("free", "alike")
+
+
+def _switch(name: str, value) -> bool:
+    """True or False, as a bool or as the text the command line gives; anything else is an error."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str) and value.lower() in ("true", "false"):
+        return value.lower() == "true"
+    raise ValueError(f"omnipath: {name}={value!r}; true or false")
+
+
 def evidence_class(resource: str) -> str:
     """ptmweave's own classification of an OmniPath resource (OmniPath gives none for these): MIMP and its derived
     resources (``*_MIMP``) are kinase-specificity predictions; PhosphoNetworks is a high-throughput protein-microarray
@@ -151,12 +169,18 @@ def _table(cache, key) -> pd.DataFrame:
 
 
 def read(cache, resolver, sites=None, proteins=None, licence: str = "commercial", datasets=None,
-         complexes: str = "members", **options) -> pd.DataFrame:
+         complexes: str = "members", exclude_no_redistribution: bool | str = False, **options) -> pd.DataFrame:
     """The edges of the requested datasets in format v1 columns, plus source_gene and target_gene.
 
     A complex (``COMPLEX:P1_P2``, e.g. AP-1 as a TF in CollecTRI) is expanded into one edge per member protein when
-    ``complexes="members"`` (default); ``"drop"`` leaves such rows out. ``df.attrs["complexes"]`` counts them."""
+    ``complexes="members"`` (default); ``"drop"`` leaves such rows out. ``df.attrs["complexes"]`` counts them.
+
+    ``df.attrs["no_redistribution_resources"]`` names the used resources whose licence does not allow redistribution
+    (or is composite or unknown), with their ``sharing`` value. ``exclude_no_redistribution=True`` leaves their evidence
+    out; ``df.attrs["excluded_resources"]`` then names them."""
     mode = _mode(licence)
+    exclude = _switch("exclude_no_redistribution", exclude_no_redistribution)
+    excluded: dict[str, str] = {}
     if complexes not in ("members", "drop"):
         raise ValueError(f"omnipath: complexes={complexes!r}; members or drop")
     complex_rows = 0
@@ -193,10 +217,17 @@ def read(cache, resolver, sites=None, proteins=None, licence: str = "commercial"
                     continue
             else:
                 kept = resources
-                unconfirmed.update(r for r in kept if _purpose(licences.get(r)) == "unconfirmed")
                 if not kept:
                     drop(f"{key}: no resource named")
                     continue
+            if exclude:
+                excluded.update({r: _sharing(licences.get(r)) for r in kept if not _may_redistribute(licences.get(r))})
+                kept = [r for r in kept if _may_redistribute(licences.get(r))]
+                if not kept:
+                    drop(f"{key}: every resource excluded (no redistribution)")
+                    continue
+            if mode == "academic":
+                unconfirmed.update(r for r in kept if _purpose(licences.get(r)) == "unconfirmed")
             # identifiers
             sources, why = _proteins(resolver, row[src_col], src_col, complexes)
             if not sources:
@@ -270,8 +301,12 @@ def read(cache, resolver, sites=None, proteins=None, licence: str = "commercial"
         "mode": complexes, "rows_expanded": int(complex_rows),
         "edges_from_complexes": sum(e["via_complex"] for e in merged.values()),
         "edges_only_from_complexes": sum(e["via_complex"] and not e["direct"] for e in merged.values())}
+    blocking = {r: _sharing(licences.get(r)) for r in sorted(used) if not _may_redistribute(licences.get(r))}
+    out.attrs["no_redistribution_resources"] = blocking
+    if exclude:
+        out.attrs["excluded_resources"] = dict(sorted(excluded.items()))
     out.attrs["licence_flags"] = {
         "non_commercial": any(_purpose(licences.get(r)) != "commercial" for r in used),
-        "no_redistribution": any((licences.get(r) or {}).get("sharing") not in ("free", "alike") for r in used),
+        "no_redistribution": bool(blocking),
     }
     return out

@@ -85,7 +85,7 @@ redistribution = "share-alike"
 notes = """\
 The kinase-library package (version 1.8.0 on 2026-09-03) is licensed "Creative Commons \
 Attribution-NonCommercial-ShareAlike 3.0 Unported" (PyPI metadata and its LICENSE file). ptmweave does not install it: \
-ptmlink (`pip install ptmlink`) downloads its source distribution from PyPI, keeps the databases/ folder in your cache \
+ptmlink (`pip install "ptmweave[kinase]"`) downloads its source distribution from PyPI, keeps the databases/ folder in your cache \
 and scores with its own code. The data's licence is unchanged by that. Commercial terms on \
 kinase-library.phosphosite.org could not be read (login page)."""
 citation = "Johnson JL et al. (2023) An atlas of substrate specificities for the human serine/threonine kinome. Nature 613:759-766. doi:10.1038/s41586-022-05575-3; Yaron-Barir TM et al. (2024) The intrinsic substrate specificity of the human tyrosine kinome. Nature 629:1174-1181. doi:10.1038/s41586-024-07407-y"

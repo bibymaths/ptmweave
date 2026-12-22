@@ -6,8 +6,8 @@
 pip install "ptmweave[plot]"
 ```
 
-Python 3.11 to 3.14. The Kinase Library source also needs [ptmlink](https://github.com/bibymaths/ptmlink)
-(`pip install ptmlink`; until it is on PyPI, `cd ptmlink-py && pip install .` in a checkout, which needs Rust).
+Python 3.11 to 3.14. The Kinase Library source also needs [ptmlink](https://github.com/bibymaths/ptmlink):
+`pip install "ptmweave[kinase]"`.
 
 ## 2. Describe what you measured
 

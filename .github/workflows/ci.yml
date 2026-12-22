@@ -30,9 +30,9 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
       - run: uv python install ${{ matrix.python }}
       # --locked: fail if uv.lock does not match pyproject.toml, instead of updating it
-      - run: uv sync --locked --extra dev --extra plot --python ${{ matrix.python }}
+      - run: uv sync --locked --extra dev --extra plot --extra kinase --python ${{ matrix.python }}
       # Offline: the default marker expression deselects the live tests; no test may touch the network
-      - run: uv run --locked --extra dev --extra plot pytest -q -rs
+      - run: uv run --locked --extra dev --extra plot --extra kinase pytest -q -rs
       - run: uv run --locked ptmweave sources
   public-safety:
     name: public-safety
