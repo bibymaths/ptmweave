@@ -2,7 +2,7 @@ import ptmweave
 
 
 def test_version():
-    assert ptmweave.__version__ == "0.2.0"
+    assert ptmweave.__version__ == "0.2.1"
 
 
 def test_submodules_and_exports_load_on_first_use():
