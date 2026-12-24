@@ -89,10 +89,15 @@ resources behind each edge, one row per edge and resource:
 | `source_id`, `target_id`, `edge_type`, `source_db` | the edge, as in `edges` |
 | `resource` | one resource behind it, as the source names it (OmniPath: `SIGNOR`, `PhosphoSite`, ...) |
 
-The manifest then has `edge_resources`: `{"file": "edge_resources.parquet", "rows": ..., "columns": [...],
-"sources": [...]}`. The edges, and their `source_db`, are the same with or without the file, so a reader that does
-not know it reads the same network. `ptmweave check` reports a row whose edge is not in the network. This keeps
+The manifest then has `edge_resources`: `{"file": "edge_resources.parquet", "option": "edge_resources=True",
+"rows": ..., "columns": [...], "sources": [...], "sha256": ...}` (and `csv_sha256` when `edge_resources.csv` is
+written too), so a copied network shows whether the file belongs to it. The edges, and their `source_db`, are the
+same with or without the file, so a reader that does not know it can ignore it and reads the same network. This keeps
 format 1: the file is optional and the manifest key is new and optional.
+
+`ptmweave check` reports a file that the manifest does not name, a file whose sha256 differs from the manifest's, a row
+that is there twice, and a row whose edge is not in the network. A network written without the file into a directory
+that had one removes it.
 
 ## What a score means: `score_kind`
 

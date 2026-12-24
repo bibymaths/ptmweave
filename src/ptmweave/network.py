@@ -20,6 +20,7 @@ EVIDENCE = ("curated", "high-throughput", "predicted", "co-evolution")     # str
 # The optional table beside the network: the resources behind each edge (OmniPath names them; build(edge_resources=True))
 RESOURCE_COLUMNS = ["source_id", "target_id", "edge_type", "source_db", "resource"]
 RESOURCE_FILE = "edge_resources.parquet"
+RESOURCE_CSV = "edge_resources.csv"
 _EDGE_KEY = ["source_id", "target_id", "edge_type", "source_db"]
 DIRECTED = ("enzyme->site", "tf->gene")      # the edge types with a direction; the others are stored once, either way
 
@@ -84,7 +85,10 @@ class Network:
             r = edge_resources.reindex(columns=RESOURCE_COLUMNS).astype(str)
             self.edge_resources = r.sort_values(RESOURCE_COLUMNS, kind="stable").reset_index(drop=True)
             entry = self.manifest.setdefault("edge_resources", {})
-            entry.update(file=RESOURCE_FILE, rows=len(self.edge_resources), columns=RESOURCE_COLUMNS)
+            for key in ("sha256", "csv_sha256"):         # of the files as written; write() sets them again
+                entry.pop(key, None)
+            entry.update(file=RESOURCE_FILE, option="edge_resources=True", rows=len(self.edge_resources),
+                         columns=RESOURCE_COLUMNS)
             entry.setdefault("sources", sorted(set(self.edge_resources["source_db"])))
 
     def _resources_of(self, edges: pd.DataFrame) -> pd.DataFrame | None:
@@ -288,16 +292,32 @@ class Network:
         if csv:
             self.nodes.to_csv(d / "nodes.csv", index=False)
             self.edges.to_csv(d / "edges.csv", index=False)
-        if self.edge_resources is not None:
-            self.edge_resources.to_parquet(d / RESOURCE_FILE, index=False)
+        pq, cs = d / RESOURCE_FILE, d / RESOURCE_CSV
+        if self.edge_resources is None:
+            for f in (pq, cs):                            # a network written here before must not leave its own
+                f.unlink(missing_ok=True)
+        else:
+            entry = self.manifest["edge_resources"]
+            self.edge_resources.to_parquet(pq, index=False)
+            entry["sha256"] = _sha256(pq)
+            entry.pop("csv_sha256", None)
             if csv:
-                self.edge_resources.to_csv(d / RESOURCE_FILE.replace(".parquet", ".csv"), index=False)
+                self.edge_resources.to_csv(cs, index=False)
+                entry["csv_sha256"] = _sha256(cs)
+            else:
+                cs.unlink(missing_ok=True)
         (d / "manifest.json").write_text(json.dumps(self.manifest, indent=1, sort_keys=False) + "\n")
         return d
 
     def document(self) -> dict:
         """The network as one JSON document, the form validated by the schema."""
         return {"manifest": self.manifest, "nodes": _records(self.nodes), "edges": _records(self.edges)}
+
+
+def _sha256(path: Path) -> str:
+    import hashlib
+
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def read(directory: str | Path) -> Network:
@@ -326,7 +346,7 @@ def read(directory: str | Path) -> Network:
             raise FormatError(f"{d}: {name} has unknown column(s) {', '.join(extra)}; known: {', '.join(known)}")
     resources = None
     if "edge_resources" in manifest:              # optional: only a network built with edge_resources=True has it
-        pq, cs = d / RESOURCE_FILE, d / RESOURCE_FILE.replace(".parquet", ".csv")
+        pq, cs = d / RESOURCE_FILE, d / RESOURCE_CSV
         if pq.is_file():
             resources = pd.read_parquet(pq)
         elif cs.is_file():
@@ -363,10 +383,7 @@ def check(directory: str | Path) -> list[str]:
     known = set(nodes["id"])
     missing = (set(edges["source_id"]) | set(edges["target_id"])) - known
     problems += [f"edge endpoint {i} is not a node" for i in sorted(missing)[:20]]
-    if net.edge_resources is not None:
-        have = set(map(tuple, edges[_EDGE_KEY].astype(str).values))
-        stray = [r for r in map(tuple, net.edge_resources[_EDGE_KEY].values) if r not in have]
-        problems += [f"edge_resources row {' '.join(r)} is not an edge of the network" for r in stray[:20]]
+    problems += _check_edge_resources(Path(directory), net)
     for row in nodes.itertuples(index=False):
         try:
             parts = parse_id(row.id)
@@ -379,4 +396,23 @@ def check(directory: str | Path) -> list[str]:
                 "ptm": None if pd.isna(row.ptm) else row.ptm}
         if parts != cols:
             problems.append(f"node {row.id}: its columns {cols} do not agree with its id")
+    return problems
+
+
+def _check_edge_resources(d: Path, net: Network) -> list[str]:
+    """The optional table beside the network: named in the manifest exactly when it is there, the sha256s the manifest
+    records, one row per (edge, resource), and every row an edge of the network."""
+    entry = json.loads((d / "manifest.json").read_text()).get("edge_resources")
+    files = [f for f in (RESOURCE_FILE, RESOURCE_CSV) if (d / f).is_file()]
+    if entry is None:
+        return [f"{f} is in the directory but not named in the manifest" for f in files]
+    problems = [f"edge_resources: {f} does not match the manifest's {key}"
+                for f, key in ((RESOURCE_FILE, "sha256"), (RESOURCE_CSV, "csv_sha256"))
+                if (d / f).is_file() and key in entry and _sha256(d / f) != entry[key]]
+    r = net.edge_resources
+    twice = r[r.duplicated(RESOURCE_COLUMNS)]
+    problems += [f"edge_resources row {' '.join(map(str, row))} is there twice" for row in twice.values[:20]]
+    have = set(map(tuple, net.edges[_EDGE_KEY].astype(str).values))
+    stray = [row for row in map(tuple, r[_EDGE_KEY].values) if row not in have]
+    problems += [f"edge_resources row {' '.join(row)} is not an edge of the network" for row in stray[:20]]
     return problems

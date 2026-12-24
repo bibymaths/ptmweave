@@ -39,8 +39,8 @@ def test_the_table_lists_the_resources_of_every_edge(cache, how):
     pd.testing.assert_frame_equal(got.reset_index(drop=True),
                                   want.sort_values(RESOURCE_COLUMNS).reset_index(drop=True))
     assert set(map(tuple, got[KEY].values)) == set(map(tuple, net.edges[KEY].values))   # every edge, no other
-    assert net.manifest["edge_resources"] == {"file": "edge_resources.parquet", "rows": len(got),
-                                              "columns": RESOURCE_COLUMNS, "sources": ["omnipath"]}
+    assert net.manifest["edge_resources"] == {"file": "edge_resources.parquet", "option": "edge_resources=True",
+                                              "rows": len(got), "columns": RESOURCE_COLUMNS, "sources": ["omnipath"]}
 
 
 def test_it_is_opt_in_and_changes_no_edge(cache, tmp_path):
@@ -92,3 +92,35 @@ def test_the_command_line_flag(cache, tmp_path):
     assert main(["build", str(tmp_path / "e.csv"), "-o", str(tmp_path / "n"), "--sources", "omnipath",
                  "--cache", str(cache.root), "--offline", "--edge-resources"]) == 0
     assert (tmp_path / "n/edge_resources.parquet").is_file()
+
+
+def test_the_manifest_records_the_file_and_its_sha256(cache, tmp_path):
+    import hashlib
+    import json
+
+    net = build(ENTITIES, sources=["omnipath"], cache=cache, edge_resources=True)
+    d = net.write(tmp_path / "n", csv=True)
+    entry = json.loads((d / "manifest.json").read_text())["edge_resources"]
+    for name, key in (("edge_resources.parquet", "sha256"), ("edge_resources.csv", "csv_sha256")):
+        assert entry[key] == hashlib.sha256((d / name).read_bytes()).hexdigest()
+    assert entry["file"] == "edge_resources.parquet" and entry["option"] == "edge_resources=True"
+    assert pw.check(d) == []
+
+
+def test_check_finds_a_changed_file_and_duplicate_rows(cache, tmp_path):
+    net = build(ENTITIES, sources=["omnipath"], cache=cache, edge_resources=True)
+    d = net.write(tmp_path / "n")
+    t = pd.read_parquet(d / "edge_resources.parquet")
+    pd.concat([t, t.iloc[:1]]).to_parquet(d / "edge_resources.parquet", index=False)
+    problems = pw.check(d)
+    assert any("sha256" in p for p in problems)
+    assert any("edge_resources" in p and "twice" in p for p in problems)
+
+
+def test_a_plain_network_written_over_one_with_the_file_does_not_keep_it(cache, tmp_path):
+    build(ENTITIES, sources=["omnipath"], cache=cache, edge_resources=True).write(tmp_path / "n", csv=True)
+    d = build(ENTITIES, sources=["omnipath"], cache=cache).write(tmp_path / "n", csv=True)
+    assert not (d / "edge_resources.parquet").exists() and not (d / "edge_resources.csv").exists()
+    assert pw.check(d) == []
+    pd.DataFrame(columns=RESOURCE_COLUMNS).to_parquet(d / "edge_resources.parquet", index=False)
+    assert any("not named in the manifest" in p for p in pw.check(d))

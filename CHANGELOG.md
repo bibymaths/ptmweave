@@ -12,7 +12,8 @@ All notable changes are listed here, newest first.
 - `build(..., edge_resources=True)` (`ptmweave build --edge-resources`) keeps the resources behind each edge as
   `Network.edge_resources`, written beside the network as `edge_resources.parquet` and named in the manifest (#16,
   ptmlink#10). Opt-in. The edges and their `source_db` do not change, so network format 1 and every reader are as they
-  were.
+  were. The manifest records the file's sha256 (and `csv_sha256`) and the option; `ptmweave check` reports an unnamed
+  or changed file, a row there twice and a row that is not an edge.
 - The identifier rules as a data file, `schema/id-rules-v1.json` (also in the package; `ptmweave.ids.rules()`), so
   that other tools can test their copy of the rules against it (#14). The release check keeps its two copies equal.
 
