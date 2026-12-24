@@ -3,6 +3,8 @@ All notable changes are listed here, newest first.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-24
+
 ### Changed
 - **Breaking:** `build` rejects unknown entity columns, unknown connector options and `source_options` for sources
   not in the build. `fetch` also rejects unknown connector options. Previously these were silently ignored; errors
