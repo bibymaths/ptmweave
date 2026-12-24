@@ -114,6 +114,7 @@ Code: BSD-3-Clause. Data in a network you build: each source's own terms. If you
 
 That DOI always resolves to the latest version. To cite one version, use its own DOI:
 
+- 0.4.0: [10.5281/zenodo.25612454](https://doi.org/10.5281/zenodo.25612454)
 - 0.3.1: [10.5281/zenodo.25586194](https://doi.org/10.5281/zenodo.25586194)
 - 0.3.0: [10.5281/zenodo.25526416](https://doi.org/10.5281/zenodo.25526416)
 - 0.2.1: [10.5281/zenodo.25508332](https://doi.org/10.5281/zenodo.25508332)
