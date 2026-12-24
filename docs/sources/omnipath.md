@@ -91,6 +91,13 @@ such resource used was DIP (`noderiv`); in a 40-entity test build it supported 9
 edge. Recording a licence is not legal advice; check each
 resource's terms before relying on them.
 
+### The resources behind each edge
+
+`source_db` is `omnipath` for every OmniPath edge. To apply a rule per resource (for example, which resources may enter
+a published model), build with `edge_resources=True` (`--edge-resources`): `net.edge_resources` lists the OmniPath
+resources behind each edge, after the licence mode and the exclusions above. It is written beside the network as
+`edge_resources.parquet` (see [format](../format.md#optional-edge_resourcesparquet)).
+
 ## How it is fetched
 
 `ptmweave fetch omnipath` (or `omnipath.fetch(cache, datasets=...)`) downloads, with `requests`, into the cache folder

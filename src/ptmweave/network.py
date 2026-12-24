@@ -17,6 +17,10 @@ EDGE_COLUMNS = ["source_id", "target_id", "edge_type", "sign", "score", "evidenc
                 "reference", "licence"]
 EDGE_TYPES = ("enzyme->site", "tf->gene", "ptm<->ptm", "protein-protein")
 EVIDENCE = ("curated", "high-throughput", "predicted", "co-evolution")     # strongest first
+# The optional table beside the network: the resources behind each edge (OmniPath names them; build(edge_resources=True))
+RESOURCE_COLUMNS = ["source_id", "target_id", "edge_type", "source_db", "resource"]
+RESOURCE_FILE = "edge_resources.parquet"
+_EDGE_KEY = ["source_id", "target_id", "edge_type", "source_db"]
 DIRECTED = ("enzyme->site", "tf->gene")      # the edge types with a direction; the others are stored once, either way
 
 
@@ -63,12 +67,31 @@ def _records(df: pd.DataFrame) -> list[dict]:
 class Network:
     """A PTM / regulatory network: ``nodes`` and ``edges`` tables (format v1 columns) and its ``manifest``."""
 
-    def __init__(self, nodes: pd.DataFrame, edges: pd.DataFrame, manifest: dict):
+    def __init__(self, nodes: pd.DataFrame, edges: pd.DataFrame, manifest: dict,
+                 edge_resources: pd.DataFrame | None = None):
         self.nodes = _typed_nodes(nodes)
         self.edges = _typed_edges(edges)
         self.manifest = manifest
         self.manifest.setdefault("counts", {})
         self.manifest["counts"].update(nodes=len(self.nodes), edges=len(self.edges))
+        #: The resources behind each edge, one row per (edge, resource), or None: only when the build asked for it
+        #: (``build(..., edge_resources=True)``). Written beside the network as ``edge_resources.parquet``; the edges
+        #: themselves, and ``source_db``, are the same with or without it.
+        self.edge_resources = None
+        if edge_resources is None:
+            self.manifest.pop("edge_resources", None)
+        else:
+            r = edge_resources.reindex(columns=RESOURCE_COLUMNS).astype(str)
+            self.edge_resources = r.sort_values(RESOURCE_COLUMNS, kind="stable").reset_index(drop=True)
+            entry = self.manifest.setdefault("edge_resources", {})
+            entry.update(file=RESOURCE_FILE, rows=len(self.edge_resources), columns=RESOURCE_COLUMNS)
+            entry.setdefault("sources", sorted(set(self.edge_resources["source_db"])))
+
+    def _resources_of(self, edges: pd.DataFrame) -> pd.DataFrame | None:
+        """The rows of ``edge_resources`` for these edges (None without the table)."""
+        if self.edge_resources is None:
+            return None
+        return self.edge_resources.merge(edges[_EDGE_KEY].drop_duplicates(), on=_EDGE_KEY)
 
     def __repr__(self) -> str:
         return f"<ptmweave.Network: {len(self.nodes)} nodes, {len(self.edges)} edges, {', '.join(self.manifest.get('sources', {})) or 'no sources'}>"
@@ -134,7 +157,7 @@ class Network:
                    "evidence_class": evidence_class, "drop_isolated": drop_isolated}
         m.setdefault("filters", {}).setdefault("after_build", []).append(
             {k: v for k, v in applied.items() if v not in (None, False)})
-        return Network(n, e, m)
+        return Network(n, e, m, self._resources_of(e))
 
     def regulators(self, id: str) -> pd.DataFrame:
         """The edges into ``id`` (a site or protein id of this network): its ``enzyme->site`` and ``tf->gene`` edges,
@@ -168,7 +191,7 @@ class Network:
         n = self.nodes[self.nodes["id"].isin(keep)]
         m = copy.deepcopy(self.manifest)
         m.setdefault("filters", {}).setdefault("after_build", []).append({"around": id, "depth": depth})
-        return Network(n, e, m)
+        return Network(n, e, m, self._resources_of(e))
 
     def unmapped(self) -> pd.DataFrame:
         """The input entities the build could not resolve, and why: ``manifest["unmapped"]`` as a table with the
@@ -265,6 +288,10 @@ class Network:
         if csv:
             self.nodes.to_csv(d / "nodes.csv", index=False)
             self.edges.to_csv(d / "edges.csv", index=False)
+        if self.edge_resources is not None:
+            self.edge_resources.to_parquet(d / RESOURCE_FILE, index=False)
+            if csv:
+                self.edge_resources.to_csv(d / RESOURCE_FILE.replace(".parquet", ".csv"), index=False)
         (d / "manifest.json").write_text(json.dumps(self.manifest, indent=1, sort_keys=False) + "\n")
         return d
 
@@ -293,8 +320,19 @@ def read(directory: str | Path) -> Network:
             tables[name] = pd.read_csv(d / f"{name}.csv", dtype={"gene": "string", "reference": "string", "db_version": "string"})
         else:
             raise FormatError(f"{d}: no {name}.parquet or {name}.csv")
+    resources = None
+    if "edge_resources" in manifest:              # optional: only a network built with edge_resources=True has it
+        pq, cs = d / RESOURCE_FILE, d / RESOURCE_FILE.replace(".parquet", ".csv")
+        if pq.is_file():
+            resources = pd.read_parquet(pq)
+        elif cs.is_file():
+            resources = pd.read_csv(cs, dtype=str, keep_default_na=False)
+        else:
+            raise FormatError(f"{d}: the manifest names edge_resources, but there is no {pq.name} or {cs.name}")
+        if list(resources.columns) != RESOURCE_COLUMNS:
+            raise FormatError(f"{d}: edge_resources has the columns {list(resources.columns)}, expected {RESOURCE_COLUMNS}")
     counts = dict(manifest.get("counts", {}))
-    net = Network(tables["nodes"], tables["edges"], manifest)
+    net = Network(tables["nodes"], tables["edges"], manifest, resources)
     if counts and counts != {"nodes": len(net.nodes), "edges": len(net.edges)}:
         raise FormatError(f"{d}: the manifest counts {counts} do not match the tables "
                           f"({len(net.nodes)} nodes, {len(net.edges)} edges)")
@@ -321,6 +359,10 @@ def check(directory: str | Path) -> list[str]:
     known = set(nodes["id"])
     missing = (set(edges["source_id"]) | set(edges["target_id"])) - known
     problems += [f"edge endpoint {i} is not a node" for i in sorted(missing)[:20]]
+    if net.edge_resources is not None:
+        have = set(map(tuple, edges[_EDGE_KEY].astype(str).values))
+        stray = [r for r in map(tuple, net.edge_resources[_EDGE_KEY].values) if r not in have]
+        problems += [f"edge_resources row {' '.join(r)} is not an edge of the network" for r in stray[:20]]
     for row in nodes.itertuples(index=False):
         try:
             parts = parse_id(row.id)

@@ -17,7 +17,7 @@ from . import __version__, connectors
 from . import index as _index
 from .cache import Cache
 from .ids import ACCESSION_IN_TEXT, Resolver, parse_id
-from .network import EDGE_COLUMNS, EVIDENCE, FORMAT, Network
+from .network import EDGE_COLUMNS, EVIDENCE, FORMAT, RESOURCE_COLUMNS, Network
 
 _EDGE_KEY = ["source_id", "target_id", "edge_type"]
 UPSTREAM_TYPES = ("enzyme->site", "tf->gene")       # the directed edge types that `expand="upstream:1"` follows
@@ -162,7 +162,8 @@ def load_resolver(cache: Cache, mapping=None) -> tuple[Resolver, str, dict | Non
 def build(entities, sources: list[str] | None = None, *, min_evidence: str | None = None, expand: str | None = None,
           min_score: dict | None = None, expressed_in: str | None = None, expression_source: str = "proteomicsdb",
           mapping=None, cache: Cache | str | Path | None = None, offline: bool = False,
-          source_options: dict | None = None, use_index: bool = True, use_graph: bool | None = None) -> Network:
+          source_options: dict | None = None, use_index: bool = True, use_graph: bool | None = None,
+          edge_resources: bool = False) -> Network:
     """Build a network on the entities of a table (a path to CSV/TSV or a DataFrame).
 
     - ``use_graph``: read indexed edge sources through the memory-mapped CSR graph (``ptmweave.graph``), built from
@@ -182,6 +183,9 @@ def build(entities, sources: list[str] | None = None, *, min_evidence: str | Non
       kept and listed in the manifest (``filters.expression_no_data``).
     - ``mapping``: the identifier mapping table (path or DataFrame); default: the cached UniProt table.
     - ``source_options``: ``{source: {option: value}}`` passed to the connector (e.g. OmniPath's ``licence``).
+    - ``edge_resources``: also keep the resources behind each edge (OmniPath names them: SIGNOR, PhosphoSite, ...)
+      as ``Network.edge_resources``, written beside the network as ``edge_resources.parquet``. Opt-in; the edges, and
+      their ``source_db``, are the same either way. A source that names no resources has no rows there.
     """
     cache = cache if isinstance(cache, Cache) else Cache(cache, offline=offline)
     if use_graph is None:
@@ -213,7 +217,7 @@ def build(entities, sources: list[str] | None = None, *, min_evidence: str | Non
     covered = proteins | {parse_id(s)["uniprot"] for s in sites}
 
     # edges
-    frames, labels, support = [], {}, {}
+    frames, labels, support, behind_edges = [], {}, {}, {}
     for n in names:
         mod = connectors.module(n)
         opts = source_options.get(n, {})
@@ -247,6 +251,8 @@ def build(entities, sources: list[str] | None = None, *, min_evidence: str | Non
             meta["excluded_resources"] = dict(e.attrs["excluded_resources"])
         if "no_redistribution_resources" in e.attrs:
             support[n] = (dict(e.attrs["no_redistribution_resources"]), e[[*_EDGE_KEY, "resources"]])
+        if edge_resources and "resources" in e:
+            behind_edges[n] = e[[*_EDGE_KEY, "resources"]]
         manifest_sources[n] = meta
         if meta["non_commercial"]:
             msg = f"{meta['title']} is in this network: {meta['licence']}; its data may not be used commercially"
@@ -326,7 +332,16 @@ def build(entities, sources: list[str] | None = None, *, min_evidence: str | Non
         "input": input_record, "sources": manifest_sources, "filters": filters, "unmapped": unmapped,
         "licences": licence_summary(edges, manifest_sources, notes), "counts": {},
     }
-    return Network(nodes, edges, manifest)
+    if not edge_resources:
+        return Network(nodes, edges, manifest)
+    tables = []
+    for n, rows_of in behind_edges.items():
+        mine = edges.loc[edges["source_db"] == n, _EDGE_KEY].merge(rows_of.drop_duplicates(_EDGE_KEY), on=_EDGE_KEY)
+        mine = mine.assign(source_db=n, resource=mine["resources"].str.split(";")).explode("resource")
+        tables.append(mine[mine["resource"].notna() & (mine["resource"] != "")])
+    table = pd.concat(tables, ignore_index=True) if tables else pd.DataFrame(columns=RESOURCE_COLUMNS)
+    manifest["edge_resources"] = {"sources": sorted(behind_edges)}
+    return Network(nodes, edges, manifest, table[RESOURCE_COLUMNS])
 
 
 def _site_report(cache, name, resolver, fingerprint, opts, nodes, input_sites) -> dict:
