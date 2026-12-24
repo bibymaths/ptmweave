@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+import difflib
 import json
 from importlib import resources
 from pathlib import Path
@@ -16,6 +17,7 @@ EDGE_COLUMNS = ["source_id", "target_id", "edge_type", "sign", "score", "evidenc
                 "reference", "licence"]
 EDGE_TYPES = ("enzyme->site", "tf->gene", "ptm<->ptm", "protein-protein")
 EVIDENCE = ("curated", "high-throughput", "predicted", "co-evolution")     # strongest first
+DIRECTED = ("enzyme->site", "tf->gene")      # the edge types with a direction; the others are stored once, either way
 
 
 class FormatError(ValueError):
@@ -134,6 +136,81 @@ class Network:
             {k: v for k, v in applied.items() if v not in (None, False)})
         return Network(n, e, m)
 
+    def regulators(self, id: str) -> pd.DataFrame:
+        """The edges into ``id`` (a site or protein id of this network): its ``enzyme->site`` and ``tf->gene`` edges,
+        strongest evidence class first (``EVIDENCE``), then by source, highest score first. ``ptm<->ptm`` and
+        ``protein-protein`` edges have no direction and are not regulators. The edges of a protein's sites are not
+        the protein's: ask for each site. An id that is not a node of the network raises ``KeyError``."""
+        self._known(id)
+        e = self.edges
+        e = e[(e["target_id"] == id) & e["edge_type"].isin(DIRECTED)]
+        rank = e["evidence_class"].map({c: i for i, c in enumerate(EVIDENCE)})
+        order = e.assign(_rank=rank).sort_values(["_rank", "source_db", "score", "source_id"],
+                                                 ascending=[True, True, False, True], na_position="last",
+                                                 kind="stable")
+        return order.drop(columns="_rank").reset_index(drop=True)
+
+    def around(self, id: str, depth: int = 1) -> Network:
+        """A new network of the nodes at most ``depth`` edges from ``id`` (edges followed in either direction, of
+        every type) and every edge between them. It is recorded in the manifest's ``filters.after_build``, as
+        :meth:`filter` records its own. The sites of a protein are nodes of their own, linked to it by no edge."""
+        self._known(id)
+        if isinstance(depth, bool) or not isinstance(depth, int) or depth < 0:
+            raise ValueError(f"depth={depth!r}: a whole number, 0 or more")
+        src, tgt = self.edges["source_id"], self.edges["target_id"]
+        keep, frontier = {id}, {id}
+        for _ in range(depth):
+            frontier = (set(tgt[src.isin(frontier)]) | set(src[tgt.isin(frontier)])) - keep
+            if not frontier:
+                break
+            keep |= frontier
+        e = self.edges[src.isin(keep) & tgt.isin(keep)]
+        n = self.nodes[self.nodes["id"].isin(keep)]
+        m = copy.deepcopy(self.manifest)
+        m.setdefault("filters", {}).setdefault("after_build", []).append({"around": id, "depth": depth})
+        return Network(n, e, m)
+
+    def unmapped(self) -> pd.DataFrame:
+        """The input entities the build could not resolve, and why: ``manifest["unmapped"]`` as a table with the
+        columns ``entity`` and ``reason``."""
+        return pd.DataFrame(self.manifest.get("unmapped", []), columns=["entity", "reason"])
+
+    def licences(self) -> pd.DataFrame:
+        """One row per source of the network, with what ``ptmweave licences <dir>`` prints for it: ``source``,
+        ``title``, ``version``, ``licence``, ``licence_url``, ``non_commercial``, ``redistribution``, ``citation`` and
+        ``resources`` (the resources that do not allow redistribution, or were excluded). The network's own flags
+        and notes, ``manifest["licences"]``, are in ``.attrs["licences"]``. Not legal advice."""
+        keys = ("title", "version", "licence", "licence_url", "non_commercial", "redistribution", "citation")
+        rows = [{"source": name, **{k: s.get(k) for k in keys}, "resources": "; ".join(resource_lines(name, s))}
+                for name, s in self.manifest.get("sources", {}).items()]
+        out = pd.DataFrame(rows, columns=["source", *keys, "resources"])
+        out.attrs["licences"] = copy.deepcopy(self.manifest.get("licences", {}))
+        return out
+
+    def reported(self) -> pd.DataFrame:
+        """The input sites that dbPTM reports, with its references (``manifest["sources"]["dbptm"]["sites"]``):
+        columns ``site`` and ``references``, sorted by site. The input sites it does not report are in that entry's
+        ``input_not_reported``; for the other sites of the network the manifest holds a count only. A network built
+        without dbPTM raises ``ValueError``."""
+        entry = self.manifest.get("sources", {}).get("dbptm")
+        if not entry or "sites" not in entry:
+            raise ValueError("dbptm is not in this network's build: build with sources=[..., \"dbptm\"] "
+                             "(opt-in, non-commercial)")
+        refs = entry["sites"].get("references", {})
+        return pd.DataFrame(sorted(refs.items()), columns=["site", "references"])
+
+    def _known(self, id: str) -> None:
+        """Raise ``KeyError`` for an id that is not a node, naming the ids that come closest."""
+        ids = self.nodes["id"]
+        if (ids == id).any():
+            return
+        text = str(id)
+        genes = sorted(self.nodes.loc[(self.nodes["gene"].str.upper() == text.upper()).fillna(False), "id"])
+        if genes:
+            raise KeyError(f"{text!r} is a gene name, not an id of this network; its ids: {', '.join(genes[:10])}")
+        close = difflib.get_close_matches(text, list(ids), n=5)
+        raise KeyError(f"{text!r} is not a node of this network" + (f"; closest: {', '.join(close)}" if close else ""))
+
     # --- exports ---
     def to_networkx(self):
         """A ``networkx.MultiDiGraph``: node and edge attributes are the table columns. ``ptm<->ptm`` and
@@ -161,6 +238,15 @@ class Network:
         if path is not None:
             Path(path).write_text(json.dumps(doc, indent=1) + "\n")
         return doc
+
+    def cytoscape(self, path: str | Path) -> Path:
+        """Write :meth:`to_cytoscape`'s Cytoscape.js JSON to ``path`` and return the path."""
+        self.to_cytoscape(path)
+        return Path(path)
+
+    def graph(self):
+        """The network as a ``networkx.MultiDiGraph``: :meth:`to_networkx`."""
+        return self.to_networkx()
 
     def plot(self, ax=None, **kwargs):
         """A static figure of the network (needs the ``plot`` extra). See :func:`ptmweave.plot.plot`."""

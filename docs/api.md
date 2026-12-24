@@ -39,6 +39,12 @@ problems of a directory (schema, unique ids, edge ends, ids against columns); an
 | `manifest` | dict: provenance, filters, unmapped entities, licence summary |
 | `summary(print_it=True) -> str` | counts per edge type and source, unmapped entities, licences |
 | `filter(edge_type=None, min_score=None, source_db=None, evidence_class=None, drop_isolated=False) -> Network` | a new network; the call is recorded in `manifest["filters"]["after_build"]` |
+| `regulators(id) -> DataFrame` | the `enzyme->site` and `tf->gene` edges into one site or protein, strongest evidence class first |
+| `unmapped() -> DataFrame` | the input entities not resolved, and why (`entity`, `reason`) |
+| `licences() -> DataFrame` | one row per source: licence, `non_commercial`, redistribution, citation, blocking resources |
+| `reported() -> DataFrame` | the input sites dbPTM reports, with references (`site`, `references`); needs dbPTM in the build |
+| `cytoscape(path) -> Path` and `graph()` | `to_cytoscape(path)` and `to_networkx()` |
+| `around(id, depth=1) -> Network` | a new network of the nodes at most `depth` edges from `id` and the edges between them; recorded like `filter` |
 | `plot(ax=None, *, label="gene", layout="spring", seed=0, max_nodes=400, path=None, title=None)` | a matplotlib figure (extra `plot`) |
 | `to_networkx() -> networkx.MultiDiGraph` | node and edge attributes are the columns |
 | `to_cytoscape(path=None) -> dict` | Cytoscape.js JSON (`.cyjs`) |

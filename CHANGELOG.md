@@ -9,6 +9,18 @@ All notable changes are listed here, newest first.
   now name the misspelt field and list the known fields or options.
 - `read` and `check` reject extra node or edge columns instead of silently dropping them. Network format remains v1.
 
+## [0.3.1] - 2026-12-24
+
+### Added
+- `Network.regulators(id)`: the `enzyme->site` and `tf->gene` edges into one site or protein, strongest evidence class
+  first.
+- `Network.around(id, depth=1)`: a new network of a node's neighbourhood, recorded in `manifest["filters"]["after_build"]`
+  as `filter` records its own.
+- `Network.unmapped()`, `Network.licences()` and `Network.reported()`: the manifest's unmapped entities, per-source
+  terms and dbPTM site references as tables.
+- `Network.cytoscape(path)` and `Network.graph()`, names for `to_cytoscape` and `to_networkx` (which stay).
+- A docs page, "Use it from Python", whose example is run by the tests.
+
 ## [0.3.0] - 2026-12-22
 
 ### Changed
