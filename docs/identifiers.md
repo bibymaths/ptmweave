@@ -85,3 +85,15 @@ A source's own rows that cannot be resolved are counted by reason in the manifes
 
 The full table is `ptmweave.ids.PTM_ALIASES`. The removing spellings (dephosphorylation…) name the same site. A
 source's edge that removes a mark gets `sign = -1`.
+
+## The rules as a data file
+
+The rules on this page are also published as data: `schema/id-rules-v1.json`, the same file inside the package
+(`ptmweave.ids.rules()` returns it). It holds the accession pattern, the isoform pattern and rule, the form and pattern
+of a site id, the residues, and every PTM spelling. The patterns use only syntax that Python, Rust and JavaScript
+regular expressions share, so another tool can test its own copy of the rules against the file. ptmcurve
+(`src/identifiers.rs`), ptmlink and PhosKinTime keep such copies.
+
+Read the file of the ptmweave version you follow, at its tag:
+`https://raw.githubusercontent.com/bibymaths/ptmweave/v<version>/schema/id-rules-v1.json`. Its `format` is
+`ptmweave-id-rules/1`. A new PTM spelling keeps it at 1; a rule that changes meaning would make it 2.

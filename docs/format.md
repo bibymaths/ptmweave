@@ -79,6 +79,21 @@ The values above are placeholders. The fields:
   - `non_commercial`: some data may not be used commercially;
   - `no_redistribution`: some data may not be redistributed, or their terms are unknown.
 
+## Optional: `edge_resources.parquet`
+
+Only a network built with `build(..., edge_resources=True)` (`ptmweave build --edge-resources`) has it. It names the
+resources behind each edge, one row per edge and resource:
+
+| column | meaning |
+|---|---|
+| `source_id`, `target_id`, `edge_type`, `source_db` | the edge, as in `edges` |
+| `resource` | one resource behind it, as the source names it (OmniPath: `SIGNOR`, `PhosphoSite`, ...) |
+
+The manifest then has `edge_resources`: `{"file": "edge_resources.parquet", "rows": ..., "columns": [...],
+"sources": [...]}`. The edges, and their `source_db`, are the same with or without the file, so a reader that does
+not know it reads the same network. `ptmweave check` reports a row whose edge is not in the network. This keeps
+format 1: the file is optional and the manifest key is new and optional.
+
 ## What a score means: `score_kind`
 
 Scores of different sources are not comparable. Each source entry of the manifest says what its own score is, in two

@@ -8,6 +8,19 @@ All notable changes are listed here, newest first.
   not in the build. `fetch` also rejects unknown connector options. Previously these were silently ignored; errors
   now name the misspelt field and list the known fields or options.
 - `read` and `check` reject extra node or edge columns instead of silently dropping them. Network format remains v1.
+### Added
+- `build(..., edge_resources=True)` (`ptmweave build --edge-resources`) keeps the resources behind each edge as
+  `Network.edge_resources`, written beside the network as `edge_resources.parquet` and named in the manifest (#16,
+  ptmlink#10). Opt-in. The edges and their `source_db` do not change, so network format 1 and every reader are as they
+  were.
+- The identifier rules as a data file, `schema/id-rules-v1.json` (also in the package; `ptmweave.ids.rules()`), so
+  that other tools can test their copy of the rules against it (#14). The release check keeps its two copies equal.
+
+### Fixed
+- Gene symbols that have the shape of a UniProt accession (R3HDM1, P2RY12, H2BC11 and others) map to their gene
+  instead of being reported as an unknown accession (#19). In the reviewed human UniProt table cached on 2026-12-20,
+  this concerns 37 primary symbols and 98 synonyms. **Studies rebuilt with this version may map more genes**, so their
+  ids, networks and models can differ. A text that is an accession in the mapping table still wins over a symbol.
 
 ## [0.3.1] - 2026-12-24
 

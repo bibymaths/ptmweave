@@ -82,7 +82,7 @@ def cmd_build(args) -> int:
         net = build(args.entities, sources=args.sources.split(",") if args.sources else None,
                     min_evidence=args.min_evidence, expand=args.expand, min_score=min_score,
                     expressed_in=args.expressed_in, mapping=args.mapping, cache=args.cache, offline=args.offline,
-                    use_index=not args.no_index,
+                    use_index=not args.no_index, edge_resources=args.edge_resources,
                     source_options=_source_options(args.option))
     for w in caught:
         print(f"warning: {w.message}", file=sys.stderr)
@@ -193,6 +193,8 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--mapping", help="identifier mapping table instead of the cached UniProt table")
     p.add_argument("--option", action="append", metavar="SOURCE.KEY=VALUE", help="a connector option, repeatable")
     p.add_argument("--csv", action="store_true", help="also write nodes.csv and edges.csv")
+    p.add_argument("--edge-resources", action="store_true",
+                   help="also write edge_resources.parquet: the resources behind each edge (OmniPath names them)")
     p.add_argument("--cache", help=cache_help)
     p.add_argument("--offline", action="store_true", help="use only cached files")
     p.add_argument("--no-index", action="store_true",
