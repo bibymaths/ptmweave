@@ -168,7 +168,7 @@ def build(entities, sources: list[str] | None = None, *, min_evidence: str | Non
           min_score: dict | None = None, expressed_in: str | None = None, expression_source: str = "proteomicsdb",
           mapping=None, cache: Cache | str | Path | None = None, offline: bool = False,
           source_options: dict | None = None, use_index: bool = True, use_graph: bool | None = None,
-          edge_resources: bool = False) -> Network:
+          edge_resources: bool = False, tf_sites: bool = False) -> Network:
     """Build a network on the entities of a table (a path to CSV/TSV or a DataFrame).
 
     - ``use_graph``: read indexed edge sources through the memory-mapped CSR graph (``ptmweave.graph``), built from
@@ -191,6 +191,12 @@ def build(entities, sources: list[str] | None = None, *, min_evidence: str | Non
     - ``edge_resources``: also keep the resources behind each edge (OmniPath names them: SIGNOR, PhosphoSite, ...)
       as ``Network.edge_resources``, written beside the network as ``edge_resources.parquet``. Opt-in; the edges, and
       their ``source_db``, are the same either way. A source that names no resources has no rows there.
+    - ``tf_sites``: also add the kinases of the TFs' sites: every ``enzyme->site`` edge of the build's sources whose
+      site is on a TF of the network (the source of a ``tf->gene`` edge), with the same filters (``min_evidence``,
+      ``min_score``, the sources' options such as OmniPath's ``min_curated_resources``, and ``expressed_in``, which
+      then also filters these kinases). Opt-in; ``manifest["tf_sites"]`` says which TFs and sites got edges, and how
+      many edges the filters left out. A source that scores only the sites it is given (Kinase Library) is not
+      searched; the manifest says so.
     """
     cache = cache if isinstance(cache, Cache) else Cache(cache, offline=offline)
     if use_graph is None:
@@ -299,10 +305,75 @@ def build(entities, sources: list[str] | None = None, *, min_evidence: str | Non
                 notes.append(msg)
                 warnings.warn(msg, NonCommercialWarning, stacklevel=2)
             added = added[added["source_id"].map(lambda s: parse_id(s)["uniprot"] in expressed)]
-    elif expressed_in is not None:
-        raise ValueError("expressed_in filters the regulators added by expand; it needs expand='upstream:1'")
+    elif expressed_in is not None and not tf_sites:
+        raise ValueError("expressed_in filters the regulators added by expand or tf_sites; it needs "
+                         "expand='upstream:1' or tf_sites=True")
     edges = pd.concat([core, added], ignore_index=True).drop_duplicates(
         subset=["source_id", "target_id", "edge_type", "source_db"])
+
+    # kinases of the TFs' sites (opt-in)
+    tf_record = None
+    if tf_sites:
+        tfs = sorted({parse_id(s)["uniprot"] for s in edges.loc[edges["edge_type"] == "tf->gene", "source_id"]})
+        found, not_used, not_searched = [], {}, {}
+
+        def leave_out(reason, mask):
+            if int(mask.sum()):
+                not_used[reason] = not_used.get(reason, 0) + int(mask.sum())
+
+        for n in names:
+            mod = connectors.module(n)
+            if getattr(mod, "SCORES_GIVEN_SITES", False):
+                not_searched[n] = "it scores only the sites it is given"
+                continue
+            opts = source_options.get(n, {})
+            if use_index and getattr(mod, "INDEXABLE", False):
+                e, _ = _index.read(cache, n, mod, resolver, fingerprint, opts)
+            else:
+                e = mod.read(cache, resolver, **opts)
+            on_tf = e["target_id"].str.split("-").str[0].isin(tfs) & e["target_id"].str.contains("-", regex=False)
+            e = e[on_tf & (e["edge_type"] == "enzyme->site")]
+            for side in ("source", "target"):
+                col = f"{side}_gene"
+                if col in e:
+                    labels.update({i: g for i, g in zip(e[f"{side}_id"], e[col]) if isinstance(g, str) and g})
+            if edge_resources and "resources" in e:
+                behind_edges[n] = pd.concat([behind_edges.get(n, e.iloc[0:0])[[*_EDGE_KEY, "resources"]],
+                                             e[[*_EDGE_KEY, "resources"]]], ignore_index=True)
+            if n in support:
+                support[n] = (support[n][0], pd.concat([support[n][1], e[[*_EDGE_KEY, "resources"]]],
+                                                       ignore_index=True))
+            e = e.reindex(columns=EDGE_COLUMNS)
+            leave_out("min_evidence", ~e["evidence_class"].isin(allowed))
+            e = e[e["evidence_class"].isin(allowed)]
+            if n in min_score:
+                ok = pd.to_numeric(e["score"], errors="coerce") >= min_score[n]
+                leave_out("min_score", ~ok)
+                e = e[ok]
+            found.append(e)
+        new = pd.concat(found, ignore_index=True) if found else edges.iloc[0:0]
+        if expressed_in is not None and len(new):
+            kinases = sorted({parse_id(s)["uniprot"] for s in new["source_id"]})
+            expressed, no_data, meta = _expressed(cache, resolver, expression_source, kinases, expressed_in)
+            if expression_source not in manifest_sources and meta["non_commercial"]:
+                msg = f"{meta['title']} was used to filter by expression: {meta['licence']}"
+                notes.append(msg)
+                warnings.warn(msg, NonCommercialWarning, stacklevel=2)
+            manifest_sources[expression_source] = meta
+            expression_no_data = sorted(set(expression_no_data) | set(no_data))
+            ok = new["source_id"].map(lambda s: parse_id(s)["uniprot"] in (expressed | set(no_data)))
+            leave_out("expressed_in", ~ok)
+            new = new[ok]
+        edges = pd.concat([edges, new], ignore_index=True).drop_duplicates(
+            subset=["source_id", "target_id", "edge_type", "source_db"])
+        mine = edges[(edges["edge_type"] == "enzyme->site")
+                     & edges["target_id"].map(lambda s: "-" in s and s.split("-")[0] in tfs)]
+        tf_record = {"tfs": tfs, "tfs_without_site_edges": sorted(set(tfs) - {s.split("-")[0] for s in mine["target_id"]}),
+                     "sites": sorted(set(mine["target_id"])), "edges": len(mine),
+                     "sources": {k: int(v) for k, v in mine["source_db"].value_counts().sort_index().items()},
+                     "not_used": dict(sorted(not_used.items()))}
+        if not_searched:
+            tf_record["not_searched"] = not_searched
 
     # which resources stand in the way of redistribution, and how many of this network's edges each is behind
     for n, (blocking, rows_of) in support.items():
@@ -335,12 +406,16 @@ def build(entities, sources: list[str] | None = None, *, min_evidence: str | Non
     if expressed_in is not None:
         filters["expression_source"] = expression_source
         filters["expression_no_data"] = expression_no_data
+    if tf_sites:
+        filters["tf_sites"] = True
     manifest = {
         "format": FORMAT, "ptmweave_version": __version__,
         "created": dt.datetime.now(dt.UTC).replace(microsecond=0).isoformat(),
         "input": input_record, "sources": manifest_sources, "filters": filters, "unmapped": unmapped,
         "licences": licence_summary(edges, manifest_sources, notes), "counts": {},
     }
+    if tf_record is not None:
+        manifest["tf_sites"] = tf_record
     if not edge_resources:
         return Network(nodes, edges, manifest)
     tables = []

@@ -59,6 +59,9 @@ def meta(cache=None, **options) -> dict:
     return source_meta(NAME, cache)
 
 
+SCORES_GIVEN_SITES = True   # predicts for the sites a build passes; it has no list of edges of its own
+
+
 def fetch(cache, from_installed: str | None = None, min_percentile: float | None = None, **options) -> list[dict]:
     """Download the Kinase Library into the cache with ``ptmlink.fetch`` (about 70 MB, from PyPI), or use an installed
     copy (``from_installed``: a ``kinase_library`` package folder or its ``databases/``; no network)."""

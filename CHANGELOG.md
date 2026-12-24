@@ -9,6 +9,12 @@ All notable changes are listed here, newest first.
   now name the misspelt field and list the known fields or options.
 - `read` and `check` reject extra node or edge columns instead of silently dropping them. Network format remains v1.
 ### Added
+- `build(..., tf_sites=True)` (`ptmweave build --tf-sites`) adds the kinases of the TFs' sites: the `enzyme->site`
+  edges into the sites of the network's TFs, with the build's filters; `manifest["tf_sites"]` says which TFs and sites
+  got edges and how many edges the filters left out (#22, phoskintime#87). Opt-in; uses the existing edge type and
+  `source_db`.
+- OmniPath option `min_curated_resources=N`: keep an edge only if at least N of its resources are primary (no `_` in
+  the name) and curated. No threshold by default (#22).
 - `build(..., edge_resources=True)` (`ptmweave build --edge-resources`) keeps the resources behind each edge as
   `Network.edge_resources`, written beside the network as `edge_resources.parquet` and named in the manifest (#16,
   ptmlink#10). Opt-in. The edges and their `source_db` do not change, so network format 1 and every reader are as they

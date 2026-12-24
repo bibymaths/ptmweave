@@ -135,6 +135,22 @@ def evidence_class(resource: str) -> str:
     return "curated"
 
 
+def _threshold(value) -> int | None:
+    """None, or a whole number of at least 1 (also as text, the form ``--option`` gives)."""
+    if value is None:
+        return None
+    if isinstance(value, str) and value.strip().isdigit():
+        value = int(value)
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise ValueError(f"omnipath: min_curated_resources={value!r}; a whole number of at least 1, or None")
+    return value
+
+
+def _curated_primary(resources) -> int:
+    """How many of these resources are primary (no ``_`` in the name) and curated."""
+    return sum("_" not in r and evidence_class(r) == "curated" for r in resources)
+
+
 def _split(text) -> list[str]:
     if text is None or (isinstance(text, float) and pd.isna(text)):
         return []
@@ -170,7 +186,8 @@ def _table(cache, key) -> pd.DataFrame:
 
 
 def read(cache, resolver, sites=None, proteins=None, licence: str = "commercial", datasets=None,
-         complexes: str = "members", exclude_no_redistribution: bool | str = False, **options) -> pd.DataFrame:
+         complexes: str = "members", exclude_no_redistribution: bool | str = False,
+         min_curated_resources: int | None = None, **options) -> pd.DataFrame:
     """The edges of the requested datasets in format v1 columns, plus source_gene and target_gene.
 
     A complex (``COMPLEX:P1_P2``, e.g. AP-1 as a TF in CollecTRI) is expanded into one edge per member protein when
@@ -178,9 +195,15 @@ def read(cache, resolver, sites=None, proteins=None, licence: str = "commercial"
 
     ``df.attrs["no_redistribution_resources"]`` names the used resources whose licence does not allow redistribution
     (or is composite or unknown), with their ``sharing`` value. ``exclude_no_redistribution=True`` leaves their evidence
-    out; ``df.attrs["excluded_resources"]`` then names them."""
+    out; ``df.attrs["excluded_resources"]`` then names them.
+
+    ``min_curated_resources=N`` keeps an edge only if at least N of its kept resources are primary and curated: a name
+    without ``_`` (the OmniPath client's rule for a primary resource, which leaves out derived ones such as
+    ``SIGNOR_ProtMapper``) whose ``evidence_class`` is curated (so not MIMP, a prediction, nor PhosphoNetworks). The
+    count is taken after the licence mode and the exclusions above. Default None: no threshold."""
     validate_options(NAME, options)
     mode = _mode(licence)
+    threshold = _threshold(min_curated_resources)
     exclude = _switch("exclude_no_redistribution", exclude_no_redistribution)
     excluded: dict[str, str] = {}
     if complexes not in ("members", "drop"):
@@ -278,6 +301,10 @@ def read(cache, resolver, sites=None, proteins=None, licence: str = "commercial"
                     e["source_gene"] = e["source_gene"] or s_gene or ((row.get(src_gene) or None) if single_src else None)
                     e["target_gene"] = e["target_gene"] or t_gene or ((row.get(tgt_gene) or None) if single_tgt else None)
 
+    if threshold:
+        for k in [k for k, e in merged.items() if _curated_primary(e["resources"]) < threshold]:
+            del merged[k]
+            drop(f"edge: fewer than {threshold} curated primary resources")
     rows = []
     for (source_id, target_id, edge_type), e in merged.items():
         pmids = sorted({p for _, p in e["refs"]}, key=lambda p: (len(p), p))
