@@ -131,9 +131,9 @@ class Resolver:
             return None, "empty identifier"
         text = str(name).strip()
         iso = ISOFORM.match(text)
-        if iso and ACCESSION.match(iso["acc"]):
+        if iso and self._as_accession(iso["acc"]):
             text = iso["acc"]          # isoform of a protein: the protein is its canonical accession
-        if ACCESSION.match(text):
+        if self._as_accession(text):
             if self.accessions and text not in self.accessions:
                 return None, "accession not in the mapping table (obsolete, secondary, or another species?)"
             return text, None
@@ -152,6 +152,16 @@ class Resolver:
         if not self.accessions:
             return None, "no mapping table (run `ptmweave fetch uniprot`, or pass a mapping file)"
         return None, "not found in the mapping table"
+
+    def _as_accession(self, text: str) -> bool:
+        """Whether ``text`` is read as an accession: it has the shape of one, and it is in the table or is not a gene
+        symbol or synonym of it. Some symbols have that shape (R3HDM1, P2RY12, H2BC11); they are looked up as genes."""
+        if not ACCESSION.match(text):
+            return False
+        if text in self.accessions or not self.accessions:
+            return True
+        up = text.upper()
+        return up not in self.by_gene and up not in self.by_synonym
 
     def site(self, protein, residue, position, ptm) -> tuple[str | None, str | None]:
         """(site id, None) or (None, reason). A site on a numbered isoform (``ACC-1`` included) is not mapped: see

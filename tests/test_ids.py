@@ -1,3 +1,4 @@
+import pandas as pd
 import pytest
 
 from ptmweave.cache import Cache
@@ -59,3 +60,36 @@ def test_sites_are_checked_against_the_sequence(resolver):
     assert "not known" in resolver.site("SUBB", "S", 7, "glowing")[1]
     assert "not a one-letter" in resolver.site("SUBB", "Ser", 7, "phospho")[1]
     assert "not an integer" in resolver.site("SUBB", "S", "x", "phospho")[1]
+
+
+# Issue #19: real gene symbols that have the shape of a UniProt accession (R3HDM1, P2RY12, H2BC11). Invented rows.
+SHAPED = pd.DataFrame({
+    "uniprot": ["Q9ZZQ1", "Q9ZZQ2", "Q9ZZQ3", "Q9ZZQ4", "Q9ZZQ5"],
+    "entry_name": ["R3HD1_HUMAN", "P2Y12_HUMAN", "H2B11_HUMAN", "SPLC1_HUMAN", "SPLC2_HUMAN"],
+    "gene": ["R3HDM1", "P2RY12", "H2BC11", "SPLA", "SPLB"],
+    "synonyms": ["", "", "", "U2AF35", "U2AF35"],
+    "sequence": ["MSAK", "MSTK", "MSYK", "MS", "MS"],
+})
+
+
+def test_a_gene_symbol_shaped_like_an_accession_maps_to_its_gene():
+    r = Resolver.from_table(SHAPED)
+    assert r.protein("R3HDM1") == ("Q9ZZQ1", None)
+    assert r.protein("p2ry12") == ("Q9ZZQ2", None)
+    assert r.protein("H2BC11") == ("Q9ZZQ3", None)
+    assert r.site("R3HDM1", "S", 2, "phospho") == ("Q9ZZQ1-S-2-phospho", None)
+
+
+def test_a_synonym_shaped_like_an_accession_is_looked_up_too():
+    acc, why = Resolver.from_table(SHAPED).protein("U2AF35")
+    assert acc is None and why.startswith("ambiguous synonym")
+
+
+def test_accessions_keep_priority_and_unknown_ones_keep_their_reason():
+    table = pd.concat([SHAPED, pd.DataFrame({"uniprot": ["R3HDM1"], "gene": ["OTHER"], "sequence": ["M"]})])
+    r = Resolver.from_table(table)
+    assert r.protein("R3HDM1") == ("R3HDM1", None)               # an accession in the table wins over a symbol
+    assert r.protein("Q9ZZQ1-2") == ("Q9ZZQ1", None)              # isoforms as before
+    acc, why = r.protein("P99999")
+    assert acc is None and why.startswith("accession not in the mapping table")
+    assert Resolver.from_table(None).protein("P2RY12") == ("P2RY12", None)   # no table: taken as given, as before
