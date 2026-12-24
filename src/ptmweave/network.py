@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+import difflib
 import json
 from importlib import resources
 from pathlib import Path
@@ -16,6 +17,7 @@ EDGE_COLUMNS = ["source_id", "target_id", "edge_type", "sign", "score", "evidenc
                 "reference", "licence"]
 EDGE_TYPES = ("enzyme->site", "tf->gene", "ptm<->ptm", "protein-protein")
 EVIDENCE = ("curated", "high-throughput", "predicted", "co-evolution")     # strongest first
+DIRECTED = ("enzyme->site", "tf->gene")      # the edge types with a direction; the others are stored once, either way
 
 
 class FormatError(ValueError):
@@ -133,6 +135,52 @@ class Network:
         m.setdefault("filters", {}).setdefault("after_build", []).append(
             {k: v for k, v in applied.items() if v not in (None, False)})
         return Network(n, e, m)
+
+    def regulators(self, id: str) -> pd.DataFrame:
+        """The edges into ``id`` (a site or protein id of this network): its ``enzyme->site`` and ``tf->gene`` edges,
+        strongest evidence class first (``EVIDENCE``), then by source, highest score first. ``ptm<->ptm`` and
+        ``protein-protein`` edges have no direction and are not regulators. The edges of a protein's sites are not
+        the protein's: ask for each site. An id that is not a node of the network raises ``KeyError``."""
+        self._known(id)
+        e = self.edges
+        e = e[(e["target_id"] == id) & e["edge_type"].isin(DIRECTED)]
+        rank = e["evidence_class"].map({c: i for i, c in enumerate(EVIDENCE)})
+        order = e.assign(_rank=rank).sort_values(["_rank", "source_db", "score", "source_id"],
+                                                 ascending=[True, True, False, True], na_position="last",
+                                                 kind="stable")
+        return order.drop(columns="_rank").reset_index(drop=True)
+
+    def around(self, id: str, depth: int = 1) -> Network:
+        """A new network of the nodes at most ``depth`` edges from ``id`` (edges followed in either direction, of
+        every type) and every edge between them. It is recorded in the manifest's ``filters.after_build``, as
+        :meth:`filter` records its own. The sites of a protein are nodes of their own, linked to it by no edge."""
+        self._known(id)
+        if isinstance(depth, bool) or not isinstance(depth, int) or depth < 0:
+            raise ValueError(f"depth={depth!r}: a whole number, 0 or more")
+        src, tgt = self.edges["source_id"], self.edges["target_id"]
+        keep, frontier = {id}, {id}
+        for _ in range(depth):
+            frontier = (set(tgt[src.isin(frontier)]) | set(src[tgt.isin(frontier)])) - keep
+            if not frontier:
+                break
+            keep |= frontier
+        e = self.edges[src.isin(keep) & tgt.isin(keep)]
+        n = self.nodes[self.nodes["id"].isin(keep)]
+        m = copy.deepcopy(self.manifest)
+        m.setdefault("filters", {}).setdefault("after_build", []).append({"around": id, "depth": depth})
+        return Network(n, e, m)
+
+    def _known(self, id: str) -> None:
+        """Raise ``KeyError`` for an id that is not a node, naming the ids that come closest."""
+        ids = self.nodes["id"]
+        if (ids == id).any():
+            return
+        text = str(id)
+        genes = sorted(self.nodes.loc[(self.nodes["gene"].str.upper() == text.upper()).fillna(False), "id"])
+        if genes:
+            raise KeyError(f"{text!r} is a gene name, not an id of this network; its ids: {', '.join(genes[:10])}")
+        close = difflib.get_close_matches(text, list(ids), n=5)
+        raise KeyError(f"{text!r} is not a node of this network" + (f"; closest: {', '.join(close)}" if close else ""))
 
     # --- exports ---
     def to_networkx(self):

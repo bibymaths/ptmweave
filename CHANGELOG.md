@@ -3,6 +3,13 @@ All notable changes are listed here, newest first.
 
 ## [Unreleased]
 
+### Added
+- `Network.regulators(id)`: the `enzyme->site` and `tf->gene` edges into one site or protein, strongest evidence class
+  first.
+- `Network.around(id, depth=1)`: a new network of a node's neighbourhood, recorded in `manifest["filters"]["after_build"]`
+  as `filter` records its own.
+- A docs page, "Use it from Python", whose example is run by the tests.
+
 ## [0.3.0] - 2026-12-22
 
 ### Changed

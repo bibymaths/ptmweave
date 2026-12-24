@@ -15,6 +15,7 @@ extra_css = ["stylesheets/brand.css"]
 nav = [
   { "Home" = "index.md" },
   { "Quick start" = "quickstart.md" },
+  { "Use it from Python" = "python.md" },
   { "Format v1" = "format.md" },
   { "Identifiers" = "identifiers.md" },
   { "Sources" = [
