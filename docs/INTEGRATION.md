@@ -117,7 +117,7 @@ decisions of that day): `ptmweave map --isoforms window`, status `mapped_from_is
 **Proposal for ptmcurve (`--id-map`) and phoskintime (`study map`):** accept `mapped_from_isoform` as a usable id, like
 `ok`, and allow (or ignore) the two extra columns. The rule that two entities with one id are an error can stay: `map`
 never gives two usable rows one id, except for the same isoform site given twice, as with `ok` rows. Until they add
-it, both refuse such a table, which is correct. The plan: [proposals/isoform-sites](proposals/isoform-sites.md).
+it, both refuse such a table, which is correct. Issues: bibymaths/phoskintime#123, bibymaths/ptmcurve#24. The plan: [proposals/isoform-sites](proposals/isoform-sites.md).
 
 ## phoskintime-vis and phoskintime-ude
 
