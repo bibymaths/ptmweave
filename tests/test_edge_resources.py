@@ -78,6 +78,9 @@ def test_a_missing_or_wrong_table_is_found(cache, tmp_path):
     (d / "edge_resources.parquet").unlink()
     with pytest.raises(FormatError, match="edge_resources"):
         pw.read(d)
+    # a copy of only manifest.json, nodes and edges is not the network its manifest names: an error, not a warning
+    want = f"{d}: the manifest names edge_resources, but there is no edge_resources.parquet or edge_resources.csv"
+    assert pw.check(d) == [want]
 
 
 def test_filter_and_around_keep_the_rows_of_the_edges_they_keep(cache):

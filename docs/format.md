@@ -99,6 +99,10 @@ format 1: the file is optional and the manifest key is new and optional.
 that is there twice, and a row whose edge is not in the network. A network written without the file into a directory
 that had one removes it.
 
+A manifest that names `edge_resources` without the file beside it (for example a copy of only `manifest.json`, nodes
+and edges) is an error for `ptmweave read` and `ptmweave check`: the folder is no longer the network its manifest
+describes. Copy the file with the network, or drop the manifest's `edge_resources` key together with it.
+
 ## What a score means: `score_kind`
 
 Scores of different sources are not comparable. Each source entry of the manifest says what its own score is, in two
