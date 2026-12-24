@@ -170,6 +170,35 @@ class Network:
         m.setdefault("filters", {}).setdefault("after_build", []).append({"around": id, "depth": depth})
         return Network(n, e, m)
 
+    def unmapped(self) -> pd.DataFrame:
+        """The input entities the build could not resolve, and why: ``manifest["unmapped"]`` as a table with the
+        columns ``entity`` and ``reason``."""
+        return pd.DataFrame(self.manifest.get("unmapped", []), columns=["entity", "reason"])
+
+    def licences(self) -> pd.DataFrame:
+        """One row per source of the network, with what ``ptmweave licences <dir>`` prints for it: ``source``,
+        ``title``, ``version``, ``licence``, ``licence_url``, ``non_commercial``, ``redistribution``, ``citation`` and
+        ``resources`` (the resources that do not allow redistribution, or were excluded). The network's own flags
+        and notes, ``manifest["licences"]``, are in ``.attrs["licences"]``. Not legal advice."""
+        keys = ("title", "version", "licence", "licence_url", "non_commercial", "redistribution", "citation")
+        rows = [{"source": name, **{k: s.get(k) for k in keys}, "resources": "; ".join(resource_lines(name, s))}
+                for name, s in self.manifest.get("sources", {}).items()]
+        out = pd.DataFrame(rows, columns=["source", *keys, "resources"])
+        out.attrs["licences"] = copy.deepcopy(self.manifest.get("licences", {}))
+        return out
+
+    def reported(self) -> pd.DataFrame:
+        """The input sites that dbPTM reports, with its references (``manifest["sources"]["dbptm"]["sites"]``):
+        columns ``site`` and ``references``, sorted by site. The input sites it does not report are in that entry's
+        ``input_not_reported``; for the other sites of the network the manifest holds a count only. A network built
+        without dbPTM raises ``ValueError``."""
+        entry = self.manifest.get("sources", {}).get("dbptm")
+        if not entry or "sites" not in entry:
+            raise ValueError("dbptm is not in this network's build: build with sources=[..., \"dbptm\"] "
+                             "(opt-in, non-commercial)")
+        refs = entry["sites"].get("references", {})
+        return pd.DataFrame(sorted(refs.items()), columns=["site", "references"])
+
     def _known(self, id: str) -> None:
         """Raise ``KeyError`` for an id that is not a node, naming the ids that come closest."""
         ids = self.nodes["id"]
@@ -209,6 +238,15 @@ class Network:
         if path is not None:
             Path(path).write_text(json.dumps(doc, indent=1) + "\n")
         return doc
+
+    def cytoscape(self, path: str | Path) -> Path:
+        """Write :meth:`to_cytoscape`'s Cytoscape.js JSON to ``path`` and return the path."""
+        self.to_cytoscape(path)
+        return Path(path)
+
+    def graph(self):
+        """The network as a ``networkx.MultiDiGraph``: :meth:`to_networkx`."""
+        return self.to_networkx()
 
     def plot(self, ax=None, **kwargs):
         """A static figure of the network (needs the ``plot`` extra). See :func:`ptmweave.plot.plot`."""

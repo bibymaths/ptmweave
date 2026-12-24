@@ -101,3 +101,4 @@ def test_the_docs_example_runs_as_written(tmp_path):
     assert run.returncode == 0, run.stderr
     assert "[{'around': 'Q9ZZA1', 'depth': 1}]" in run.stdout
     assert (tmp_path / "around_KINA.png").stat().st_size > 0
+    assert "NOPE1" in run.stdout and (tmp_path / "network.cyjs").stat().st_size > 0

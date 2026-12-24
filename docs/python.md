@@ -39,6 +39,11 @@ print(near.manifest["filters"]["after_build"])           # [{'around': 'Q9ZZA1',
 
 fig = near.plot()                                        # a matplotlib Figure (the plot extra)
 fig.savefig("around_KINA.png")
+
+print(net.unmapped())                                    # input entities not resolved, and why
+print(net.licences()[["source", "licence", "non_commercial"]])
+net.cytoscape("network.cyjs")                            # a file for Cytoscape; returns its Path
+g = net.graph()                                          # a networkx MultiDiGraph
 ```
 
 - `regulators(id)` returns the `enzyme->site` and `tf->gene` edges into `id`. `ptm<->ptm` and `protein-protein` edges
@@ -46,3 +51,9 @@ fig.savefig("around_KINA.png")
 - `around(id, depth=1)` follows edges of every type, in both directions, and keeps every edge between the nodes it
   reaches. Chain `filter(...)` on the result to keep some edge types only.
 - An id that is not in the network raises `KeyError` naming the closest ids. For a gene name it lists that gene's ids.
+- `unmapped()` and `licences()` are the manifest's `unmapped` and per-source terms as tables; `licences()` says what
+  `ptmweave licences network` prints. Not legal advice.
+- `reported()` lists the input sites that dbPTM reports, with their references. It needs dbPTM in the build
+  (`sources=[..., "dbptm"]`, opt-in and non-commercial) and raises without it.
+- `cytoscape(path)` and `graph()` are `to_cytoscape(path)` and `to_networkx()`, which stay.
+- `ptmweave.connectors.sources()` gives every source ptmweave knows, with its status and terms (`ptmweave sources`).

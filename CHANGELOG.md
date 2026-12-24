@@ -8,6 +8,9 @@ All notable changes are listed here, newest first.
   first.
 - `Network.around(id, depth=1)`: a new network of a node's neighbourhood, recorded in `manifest["filters"]["after_build"]`
   as `filter` records its own.
+- `Network.unmapped()`, `Network.licences()` and `Network.reported()`: the manifest's unmapped entities, per-source
+  terms and dbPTM site references as tables.
+- `Network.cytoscape(path)` and `Network.graph()`, names for `to_cytoscape` and `to_networkx` (which stay).
 - A docs page, "Use it from Python", whose example is run by the tests.
 
 ## [0.3.0] - 2026-12-22
