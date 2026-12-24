@@ -14,9 +14,9 @@ ptmweave builds post-translational modification (PTM) and regulatory networks fr
 the proteins and sites you measured**. It writes them in a versioned file format, network format v1
 (`ptmweave-network/1`), that records where every edge came from and under which licence.
 
-**Status: 0.3.0, alpha.** Everything is tested automatically on small **invented** fixtures, offline. Tests on fixtures
+**Status: 0.3.1, alpha.** Everything is tested automatically on small **invented** fixtures, offline. Tests on fixtures
 say nothing about the real sources; what was run against them is in the
-[release notes](https://github.com/bibymaths/ptmweave/blob/main/release-notes/v0.3.0.md).
+[release notes](https://github.com/bibymaths/ptmweave/blob/main/release-notes/v0.3.1.md).
 
 **Data statement.** ptmweave redistributes no data. Nothing downloaded from a source is in this repository or in the
 package: each user downloads it into a local cache. A network you build contains data under each source's own terms. Its

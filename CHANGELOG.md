@@ -3,6 +3,8 @@ All notable changes are listed here, newest first.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-24
+
 ### Added
 - `Network.regulators(id)`: the `enzyme->site` and `tf->gene` edges into one site or protein, strongest evidence class
   first.
