@@ -1370,18 +1370,18 @@ wheels = [
 
 [[package]]
 name = "ptmlink"
-version = "0.1.0"
+version = "0.3.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pyarrow" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/42/73/67c362f5abd2181ee51e12516ad63eb54342d8ed31cfe9b98328bc895d83/ptmlink-0.1.0.tar.gz", hash = "sha256:12060dc0db4b79803d166be51502df4a5a379c12e449b54c985fa72dff4a7e0e", size = 346867, upload-time = "2026-12-21T23:45:53.28Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/05/72/f4b0d87cd07f08141af52aa23b08781837569f92adcd618b1b2687eef221/ptmlink-0.3.0.tar.gz", hash = "sha256:c120a4d736cc41ffea44e17c4d2320de7bcfdf746716c7644e46c239ec68492d", size = 608127, upload-time = "2026-12-24T17:34:33.326Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/21/7c/e3bff99809dbb0749796ca208dee55d01c8b0d57bb5939a1326cbce6da7a/ptmlink-0.1.0-cp311-abi3-macosx_10_12_x86_64.whl", hash = "sha256:c5868c0b64d5aeb01acc84be2a1f42424eae601b14b1701d08b634a834a8d928", size = 3680306, upload-time = "2026-12-21T23:45:44.57Z" },
-    { url = "https://files.pythonhosted.org/packages/12/6a/58dff17c0b5a296ae2d9bb065874593a398ee39eb4f8e08b1966e3be5cc8/ptmlink-0.1.0-cp311-abi3-macosx_11_0_arm64.whl", hash = "sha256:8fe98da7e7fd84ac20d3ec3e3f208be0c5c8bc338184208161d9f580535b75ee", size = 3451471, upload-time = "2026-12-21T23:45:46.492Z" },
-    { url = "https://files.pythonhosted.org/packages/c8/c9/9d1086d88a23bbb292def6eb3a0f3fbc1da50ceab752b7022b491cb65e40/ptmlink-0.1.0-cp311-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:53aa30c1ea1fddcad412069ea42070cd0df80f990beaf49c93e38a8be06ab489", size = 3718431, upload-time = "2026-12-21T23:45:48.342Z" },
-    { url = "https://files.pythonhosted.org/packages/c6/4b/49161bb0ed22a4a6d75fcb14d913708c2c4784a558eb6e982e2352949a9a/ptmlink-0.1.0-cp311-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:9c7643ed1388415921e6807df379d6f20e6a6a0eb6288e8bdff6ee87be370f99", size = 3858791, upload-time = "2026-12-21T23:45:49.851Z" },
-    { url = "https://files.pythonhosted.org/packages/42/70/3d2493772ee1d9cf41c839ef5fdf1a629cf75028fb18239d256361d4d350/ptmlink-0.1.0-cp311-abi3-win_amd64.whl", hash = "sha256:d880026f3470ef7fb4aaa5c4f6b2322c61ef89a79d6a5beacf3082a65e90aace", size = 3688916, upload-time = "2026-12-21T23:45:51.825Z" },
+    { url = "https://files.pythonhosted.org/packages/ba/9b/6927d2ed5033849708c78908a49df552c4367ed9f18e465c81acc7c91d59/ptmlink-0.3.0-cp311-abi3-macosx_10_12_x86_64.whl", hash = "sha256:e3512e813d09085faa6d3e60e6982c9f88784c3f44d303a1fef59d529cfc6722", size = 4209596, upload-time = "2026-12-24T17:34:25.782Z" },
+    { url = "https://files.pythonhosted.org/packages/7c/6f/cdc371b6f5ca09cac28bbb0d0cf5f9a1c944eeb2e55693213d626290b975/ptmlink-0.3.0-cp311-abi3-macosx_11_0_arm64.whl", hash = "sha256:bf61e8bb1dac8b88aef18a70bf3023c908ae888f686e2992c34dc4188b9abf27", size = 3936306, upload-time = "2026-12-24T17:34:27.592Z" },
+    { url = "https://files.pythonhosted.org/packages/db/eb/6c480fa026d2d5b64f820b0605ea881bf1452adc3a7b75d7070bdaa6d8e5/ptmlink-0.3.0-cp311-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:9e0980553177bc8d3cd75171e27bc11175ab846af0626bf05039bbebbe6e1e83", size = 4181541, upload-time = "2026-12-24T17:34:29.048Z" },
+    { url = "https://files.pythonhosted.org/packages/d2/1f/cde9af9d212be8e29f652e1fc10fbe747c72cd50a37d347fc6f59a750c15/ptmlink-0.3.0-cp311-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:9fba2294127bf256637295db556b8a97fcef974e04e3461f9ff15c0e95c1fb60", size = 4359785, upload-time = "2026-12-24T17:34:30.408Z" },
+    { url = "https://files.pythonhosted.org/packages/5f/ba/b598ccb6aaac274b37dafb29d4caeafb941901f34a5c55c8fa7c322908e6/ptmlink-0.3.0-cp311-abi3-win_amd64.whl", hash = "sha256:68dc3879291dafa2e4b2681f0bac6ff7cba780ea3fe495aa1d615e59a2a63b62", size = 4246192, upload-time = "2026-12-24T17:34:32.066Z" },
 ]
 
 [[package]]
@@ -1422,7 +1422,7 @@ requires-dist = [
     { name = "networkx", specifier = ">=3.2" },
     { name = "pandas", specifier = ">=2.1" },
     { name = "platformdirs", specifier = ">=4" },
-    { name = "ptmlink", marker = "extra == 'kinase'", specifier = ">=0.1" },
+    { name = "ptmlink", marker = "extra == 'kinase'", specifier = ">=0.2" },
     { name = "pyarrow", specifier = ">=14" },
     { name = "pytest", marker = "extra == 'dev'" },
     { name = "requests", specifier = ">=2.31" },

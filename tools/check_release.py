@@ -5,7 +5,7 @@ Run by .github/workflows/release.yml before anything is built or published, and 
 - CHANGELOG.md has a section "## [X.Y.Z] - YYYY-MM-DD" with a real date, and CITATION.cff the same date-released;
 - release-notes/vX.Y.Z.md exists and has no placeholder left;
 - every dependency comes from a package index (PyPI refuses a git or URL dependency);
-- schema/network-v1.schema.json and schema/id-rules-v1.json are the same files as the ones inside the package.
+- schema/network-v1.schema.json, network-v2.schema.json and id-rules-v1.json are the same files as the ones inside the package.
 `--consistency` (no tag) checks only that the versions agree and the schema copies are equal; CI runs it on every push.
 Standard library only."""
 from __future__ import annotations
@@ -19,7 +19,8 @@ from pathlib import Path
 
 PLACEHOLDERS = ("RELEASE-DATE", "TODO", "TBD")
 SCHEMAS = ("schema/network-v1.schema.json", "src/ptmweave/schema/network-v1.schema.json")
-COPIES = (SCHEMAS, ("schema/id-rules-v1.json", "src/ptmweave/schema/id-rules-v1.json"))
+COPIES = (SCHEMAS, ("schema/network-v2.schema.json", "src/ptmweave/schema/network-v2.schema.json"),
+          ("schema/id-rules-v1.json", "src/ptmweave/schema/id-rules-v1.json"))
 
 
 def _cff(text: str, key: str) -> str | None:

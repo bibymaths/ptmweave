@@ -61,9 +61,9 @@ def test_counts_mismatch_and_other_format_refused(small_net, tmp_path):
     (d / "manifest.json").write_text(json.dumps(m))
     with pytest.raises(FormatError, match="counts"):
         pw.read(d)
-    m["format"] = "ptmweave-network/2"
+    m["format"] = "ptmweave-network/3"
     (d / "manifest.json").write_text(json.dumps(m))
-    assert "ptmweave-network/2" in pw.check(d)[0]
+    assert "ptmweave-network/3" in pw.check(d)[0]
     with pytest.raises(FormatError, match="no manifest"):
         pw.read(tmp_path)
 

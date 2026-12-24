@@ -1,4 +1,4 @@
-# Network format v1 (`ptmweave-network/1`)
+# Network format (`ptmweave-network/1`, and `/2` with context)
 
 A network is a directory of three files:
 
@@ -120,4 +120,52 @@ folder. It changes only when the format changes.
 `read()` and `check` reject unknown node or edge columns in both parquet and CSV tables; extra columns are not silently discarded.
 
 The major version is in `format`. A reader refuses a format it does not know. Adding optional manifest keys keeps the
-format at 1. Changing or removing a column needs format 2.
+format at 1. Changing or removing a column needs a new format.
+
+## Format 2 (`ptmweave-network/2`): format 1 plus ptmlink's context
+
+**Every build writes format 1, except a build with `context=`.** Format 2 is format 1 with five more edge columns and
+one more manifest key. Nothing in format 1 changes. The schema is
+[`schema/network-v2.schema.json`](https://github.com/bibymaths/ptmweave/blob/main/schema/network-v2.schema.json).
+
+| column | type | meaning (ptmlink's, computed by ptmlink) |
+|---|---|---|
+| `context_omnipath` | number or null, 0 to 1 | random walk with restart from the kinase to the site's protein, on the whole OmniPath protein-protein layer |
+| `context_omnipath_dc` | number or null, >= 0 | the same divided by the walk's stationary probability at that protein (degree correction) |
+| `context_string` | number or null, 0 to 1 | as `context_omnipath`, on the STRING network given |
+| `context_string_dc` | number or null, >= 0 | as `context_omnipath_dc`, on STRING |
+| `gate` | boolean or null | whether the kinase is in the expression list given |
+
+All five columns are present on every edge. They are null on the edges of other sources, for a network not given, and
+(`gate`) without an expression list. Only `kinase_library` edges get values. The manifest's `context` block records
+how they were made:
+
+- `rwr`: the walk parameters, as given. ptmlink has no defaults, and ptmweave has none either.
+- `networks`: ptmlink's record of each network: its files with sha256 (names only, no local paths), the graph it built
+  (rows read, edges, nodes, isolated nodes, what was merged or skipped), and STRING's credit and changes.
+- `omnipath_layer`: the licence mode and the number of rows of the OmniPath layer. It is the whole layer, not the built
+  subgraph, because a random walk is not local.
+- `expressed`: the expression list's name and sha256, and ptmlink's gate counts, or null.
+- `ptmlink_version`, `source` (`kinase_library`) and `columns`.
+
+The context networks' licences are merged into `licences`: every OmniPath resource of the layer ("(used for
+context)"), and STRING (CC BY 4.0: credit STRING and indicate changes) when it is used.
+
+```python
+net = pw.build(entities, sources=["omnipath", "kinase_library"], expand="upstream:1",
+               context={"rwr": {"restart": R, "tol": TOL, "max_iter": N}, "omnipath": True})
+net.format            # "ptmweave-network/2"
+```
+
+```bash
+ptmweave build entities.csv --sources omnipath,kinase_library --expand upstream:1 \
+  --context-rwr R,TOL,N --context-omnipath -o network/
+```
+
+STRING: `string={"links": ..., "aliases": ..., "threshold": ...}` (`--context-string-links`, `-aliases`,
+`-threshold`), STRING's own files, which ptmweave does not download. Expression gate: `expressed=FILE`
+(`--context-expressed`), one column `uniprot`, the proteins detected in the study, never the proteins of the sites.
+
+**Reading.** `ptmweave read` and `check` accept both formats, strictly. Format 1 refuses the context columns. Format 2
+needs all five and the `context` block, and refuses any other column. A tool that reads only format 1 refuses format 2
+(phoskintime does); to give it a format 1 network, build without `context`.

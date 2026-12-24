@@ -1,7 +1,10 @@
 # Plan: network context and the expression gate through ptmlink (I-2)
 
-**Status: plan only. Nothing is implemented.** It waits for a released ptmlink 0.2.0. The ptmlink facts below were read
-on 2026-12-21 from its unreleased `feat/v0.2` branch and may change.
+**Status: built (2026-12-24, not released), as format 2.** Open question 3 was decided by the owner on 2026-12-24:
+context columns in a format 2, not a bundle beside the network. See [format 2](../format.md#format-2-ptmweave-network2-format-1-plus-ptmlinks-context).
+The plan below is kept as it was written; ptmlink answered questions 1 and 2 in its `docs/INTEGRATION.md` (I-2), and the
+build follows those answers (the expression list is an argument; the whole protein-protein layer). The ptmlink facts
+below were read on 2026-12-21 from its unreleased `feat/v0.2` branch.
 
 ptmweave writes no context code of its own. It hands ptmlink two inputs and records what comes back.
 

@@ -52,6 +52,12 @@ edges (`sign = -1`) are reported, not used**, until phoskintime has a set for th
 them as commented-out `[[crosstalk]]` candidates with their evidence class; the modeller chooses `requires` or `forbid`
 and the direction.
 
+**P-4. Format 2 (proposal, for the owner of phoskintime; nothing needed now).** phoskintime refuses
+`ptmweave-network/2`, which is right until it decides what to do with context. Format 2 is format 1 plus the five
+context columns and the manifest `context` block, so a reader that wants only format 1 can drop those columns (and the
+key) and read the rest as format 1. A study that needs no context should build without `context` and stays format 1.
+CONTRACTS.md section 5 (only `enzyme->site` edges with sign +1, weight 1) is unchanged either way.
+
 **P-3. Licence summary in the run bundle.** A run built from a network carries the manifest's `licences` block and
 `input.sha256`, under a key such as `network_provenance`.
 
@@ -89,7 +95,11 @@ and the Kinase Library sha256. ptmlink 0.1.0 is on PyPI; ptmweave installs it wi
 ptmlink's `score_kind` edge column is checked and not kept: ptmweave records `score_kind` per source in the manifest, so
 format v1 keeps its columns.
 
-**I-2. Network context and the expression gate (ptmlink v0.2).** Plan only:
+**I-2. Network context and the expression gate (ptmlink v0.2). Applied in ptmweave** (2026-12-24, not released): the
+owner chose context columns in a format 2 over a bundle beside the network. `build(context=...)` passes the whole
+OmniPath protein-protein layer (and/or STRING's files) and the walk parameters to `ptmlink.score`, and writes
+[format 2](format.md#format-2-ptmweave-network2-format-1-plus-ptmlinks-context). Without `context` nothing changes.
+`score` stays the percentile; `score_kind = probability` edges are still refused. The plan it came from:
 [proposals/ptmlink-context](proposals/ptmlink-context.md).
 
 ## ptmcurve and chronosptm

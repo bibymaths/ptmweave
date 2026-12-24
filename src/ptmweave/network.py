@@ -1,4 +1,8 @@
-"""The ``Network`` object and network format v1 (a directory with nodes.parquet, edges.parquet, manifest.json)."""
+"""The ``Network`` object and the network formats (a directory with nodes.parquet, edges.parquet, manifest.json).
+
+Format 1 (``ptmweave-network/1``) is what every build writes. Format 2 (``ptmweave-network/2``) is format 1 plus five
+edge columns of ptmlink's context (``CONTEXT_COLUMNS``) and a manifest ``context`` block; only a build with
+``context=`` writes it."""
 from __future__ import annotations
 
 import copy
@@ -9,12 +13,14 @@ from pathlib import Path
 
 import pandas as pd
 
-from ._format import FORMAT, resource_lines
+from ._format import FORMAT, FORMAT_2, FORMATS, resource_lines
 from .ids import parse_id
 
 NODE_COLUMNS = ["id", "kind", "uniprot", "gene", "residue", "position", "ptm", "in_input"]
 EDGE_COLUMNS = ["source_id", "target_id", "edge_type", "sign", "score", "evidence_class", "source_db", "db_version",
                 "reference", "licence"]
+# Format 2 only: ptmlink's context of a predicted kinase-site link (null on the edges of other sources)
+CONTEXT_COLUMNS = ["context_omnipath", "context_omnipath_dc", "context_string", "context_string_dc", "gate"]
 EDGE_TYPES = ("enzyme->site", "tf->gene", "ptm<->ptm", "protein-protein")
 EVIDENCE = ("curated", "high-throughput", "predicted", "co-evolution")     # strongest first
 # The optional table beside the network: the resources behind each edge (OmniPath names them; build(edge_resources=True))
@@ -25,11 +31,14 @@ DIRECTED = ("enzyme->site", "tf->gene")      # the edge types with a direction; 
 
 
 class FormatError(ValueError):
-    """A directory is not a valid network of format v1."""
+    """A directory is not a valid ptmweave network (format 1 or 2)."""
 
 
-def schema() -> dict:
-    return json.loads(resources.files("ptmweave").joinpath("schema/network-v1.schema.json").read_text())
+def schema(fmt: str = FORMAT) -> dict:
+    """The JSON Schema of a format (default: format 1)."""
+    if fmt not in FORMATS:
+        raise ValueError(f"unknown format {fmt!r}; known: {', '.join(FORMATS)}")
+    return json.loads(resources.files("ptmweave").joinpath(f"schema/network-v{fmt[-1]}.schema.json").read_text())
 
 
 def _typed_nodes(nodes: pd.DataFrame) -> pd.DataFrame:
@@ -42,7 +51,28 @@ def _typed_nodes(nodes: pd.DataFrame) -> pd.DataFrame:
     return out.sort_values(["kind", "id"], kind="stable").reset_index(drop=True)
 
 
+def _gate(values: pd.Series) -> pd.Series:
+    """The nullable boolean ``gate``, from booleans or from the text a CSV gives (True/False/empty)."""
+    text = {"true": True, "false": False, "": pd.NA, "nan": pd.NA, "<na>": pd.NA, "none": pd.NA}
+
+    def one(v):
+        if v is None or v is pd.NA or (isinstance(v, float) and pd.isna(v)):
+            return pd.NA
+        if isinstance(v, str):
+            if v.strip().lower() not in text:
+                raise FormatError(f"gate: {v!r} is not true, false or empty")
+            return text[v.strip().lower()]
+        return bool(v)
+    return pd.array([one(v) for v in values], dtype="boolean")
+
+
 def _typed_edges(edges: pd.DataFrame) -> pd.DataFrame:
+    have = [c for c in CONTEXT_COLUMNS if c in edges.columns]
+    if have and len(have) != len(CONTEXT_COLUMNS):
+        raise FormatError(f"edges have the context column(s) {', '.join(have)} but not "
+                          f"{', '.join(c for c in CONTEXT_COLUMNS if c not in have)}; format 2 needs all of "
+                          f"{', '.join(CONTEXT_COLUMNS)}")
+    context = edges[CONTEXT_COLUMNS] if have else None
     edges = edges.reindex(columns=EDGE_COLUMNS)
     out = pd.DataFrame({
         "source_id": edges["source_id"].astype(str), "target_id": edges["target_id"].astype(str),
@@ -51,6 +81,10 @@ def _typed_edges(edges: pd.DataFrame) -> pd.DataFrame:
         "evidence_class": edges["evidence_class"].astype(str), "source_db": edges["source_db"].astype(str),
         "db_version": edges["db_version"].astype("string"), "reference": edges["reference"].astype("string"),
         "licence": edges["licence"].astype(str)})
+    if context is not None:
+        for c in CONTEXT_COLUMNS[:-1]:
+            out[c] = pd.to_numeric(context[c], errors="coerce").astype("float64").to_numpy()
+        out["gate"] = _gate(context["gate"])
     return out.sort_values(["edge_type", "source_db", "source_id", "target_id"], kind="stable").reset_index(drop=True)
 
 
@@ -72,6 +106,7 @@ class Network:
         self.nodes = _typed_nodes(nodes)
         self.edges = _typed_edges(edges)
         self.manifest = manifest
+        self.manifest["format"] = FORMAT_2 if "gate" in self.edges.columns else FORMAT
         self.manifest.setdefault("counts", {})
         self.manifest["counts"].update(nodes=len(self.nodes), edges=len(self.edges))
         #: The resources behind each edge, one row per (edge, resource), or None: only when the build asked for it
@@ -240,7 +275,7 @@ class Network:
         ``protein-protein`` edges are added once, in the direction stored."""
         import networkx as nx
 
-        g = nx.MultiDiGraph(format=FORMAT)
+        g = nx.MultiDiGraph(format=self.format)
         for row in _records(self.nodes):
             g.add_node(row.pop("id"), **row)
         for row in _records(self.edges):
@@ -266,6 +301,11 @@ class Network:
         """Write :meth:`to_cytoscape`'s Cytoscape.js JSON to ``path`` and return the path."""
         self.to_cytoscape(path)
         return Path(path)
+
+    @property
+    def format(self) -> str:
+        """``ptmweave-network/1``, or ``ptmweave-network/2`` when the edges carry ptmlink's context columns."""
+        return self.manifest["format"]
 
     def graph(self):
         """The network as a ``networkx.MultiDiGraph``: :meth:`to_networkx`."""
@@ -301,7 +341,7 @@ class Network:
 
 
 def read(directory: str | Path) -> Network:
-    """Read a network of format v1 (parquet, or the CSV tables if there is no parquet)."""
+    """Read a network of format 1 or 2 (parquet, or the CSV tables if there is no parquet)."""
     d = Path(directory)
     mf = d / "manifest.json"
     if not mf.is_file():
@@ -310,20 +350,28 @@ def read(directory: str | Path) -> Network:
     fmt = manifest.get("format", "")
     if not fmt.startswith("ptmweave-network/"):
         raise FormatError(f"{d}: format {fmt!r} is not a ptmweave network")
-    if fmt != FORMAT:
-        raise FormatError(f"{d}: format {fmt!r}; this ptmweave reads {FORMAT}")
+    if fmt not in FORMATS:
+        raise FormatError(f"{d}: format {fmt!r}; this ptmweave reads {', '.join(FORMATS)}")
     tables = {}
     for name in ("nodes", "edges"):
         if (d / f"{name}.parquet").is_file():
             tables[name] = pd.read_parquet(d / f"{name}.parquet")
         elif (d / f"{name}.csv").is_file():
-            tables[name] = pd.read_csv(d / f"{name}.csv", dtype={"gene": "string", "reference": "string", "db_version": "string"})
+            tables[name] = pd.read_csv(d / f"{name}.csv", dtype={"gene": "string", "reference": "string",
+                                                                 "db_version": "string", "gate": "string"})
         else:
             raise FormatError(f"{d}: no {name}.parquet or {name}.csv")
-    for name, known in (("nodes", NODE_COLUMNS), ("edges", EDGE_COLUMNS)):
+    edge_columns = EDGE_COLUMNS + CONTEXT_COLUMNS if fmt == FORMAT_2 else EDGE_COLUMNS
+    for name, known in (("nodes", NODE_COLUMNS), ("edges", edge_columns)):
         extra = sorted(set(tables[name].columns) - set(known))
         if extra:
             raise FormatError(f"{d}: {name} has unknown column(s) {', '.join(extra)}; known: {', '.join(known)}")
+    if fmt == FORMAT_2:
+        missing = [c for c in CONTEXT_COLUMNS if c not in tables["edges"].columns]
+        if missing:
+            raise FormatError(f"{d}: format 2, but the edges lack the context column(s) {', '.join(missing)}")
+        if not isinstance(manifest.get("context"), dict):
+            raise FormatError(f"{d}: format 2, but the manifest has no context block")
     resources = None
     if "edge_resources" in manifest:              # optional: only a network built with edge_resources=True has it
         pq, cs = d / RESOURCE_FILE, d / RESOURCE_FILE.replace(".parquet", ".csv")
@@ -353,7 +401,7 @@ def check(directory: str | Path) -> list[str]:
     except (FormatError, OSError, ValueError) as e:
         return [str(e)]
     problems = []
-    validator = jsonschema.Draft202012Validator(schema())
+    validator = jsonschema.Draft202012Validator(schema(net.format))
     for err in sorted(validator.iter_errors(net.document()), key=lambda e: list(e.absolute_path))[:50]:
         where = "/".join(str(p) for p in err.absolute_path) or "(root)"
         problems.append(f"schema: {where}: {err.message}")

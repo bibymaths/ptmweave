@@ -1,5 +1,7 @@
 """The format id, in a module without heavy imports (the CLI reads manifests without pandas)."""
 FORMAT = "ptmweave-network/1"
+FORMAT_2 = "ptmweave-network/2"    # format 1 plus ptmlink's context columns; written only by a build with context
+FORMATS = (FORMAT, FORMAT_2)
 
 
 def resource_lines(name: str, source: dict) -> list[str]:

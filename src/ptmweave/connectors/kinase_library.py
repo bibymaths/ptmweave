@@ -89,11 +89,15 @@ def _library(cache, from_installed) -> str:
     return str(found)
 
 
-def _empty(dropped: dict, provenance: dict | None = None) -> pd.DataFrame:
-    df = pd.DataFrame(columns=EDGE_COLUMNS + LABELS)
+def _empty(dropped: dict, provenance: dict | None = None, context: dict | None = None,
+           record: dict | None = None) -> pd.DataFrame:
+    df = pd.DataFrame(columns=EDGE_COLUMNS + LABELS + (CONTEXT_COLUMNS if context else []))
     df.attrs["dropped"] = dropped
     if provenance:
         df.attrs["provenance"] = provenance
+    if context:
+        df.attrs["context"] = record or {"networks": {}, "rwr": None, "gate": None,
+                                         "not_run": "no site was scored, so ptmlink computed no context"}
     return df
 
 
@@ -133,16 +137,61 @@ def _by_gene(links: pd.DataFrame, edges: pd.DataFrame, resolver, constants: dict
     return rows
 
 
+CONTEXT_COLUMNS = ["context_omnipath", "context_omnipath_dc", "context_string", "context_string_dc", "gate"]
+
+
+def _context_args(context: dict | None) -> dict:
+    """ptmlink.score's network, walk and expression arguments for a context that build has already checked."""
+    if not context:
+        return {}
+    args = {"rwr": dict(context["rwr"])}
+    if context.get("omnipath"):
+        args["omnipath"] = str(context["omnipath"])
+    if context.get("string"):
+        s = context["string"]
+        args.update(string_links=str(s["links"]), string_aliases=str(s["aliases"]),
+                    string_threshold=int(s["threshold"]))
+    if context.get("expressed"):
+        args["expressed"] = str(context["expressed"])
+    return args
+
+
+def _no_paths(block):
+    """A ptmlink manifest block with each file path cut to its name: the network then holds no local path."""
+    if isinstance(block, dict):
+        return {k: (Path(v).name if k == "file" and isinstance(v, str) else _no_paths(v)) for k, v in block.items()}
+    if isinstance(block, list):
+        return [_no_paths(v) for v in block]
+    return block
+
+
+def _with_context(edges: pd.DataFrame, links: pd.DataFrame) -> pd.DataFrame:
+    """ptmlink's context values of each (kinase, site) edge. They depend on the kinase and the site's protein only,
+    so every link of a pair has the same; a pair whose links disagree is an error, not a choice."""
+    have = links.dropna(subset=["enzyme_id", "site_id"])
+    have = have.assign(**{c: None for c in CONTEXT_COLUMNS if c not in have})   # gate: only with an expression list
+    if have.groupby(["enzyme_id", "site_id"])[CONTEXT_COLUMNS].nunique(dropna=False).gt(1).any().any():
+        raise ValueError("ptmlink's links of one (kinase, site) pair have different context values")
+    per_pair = (have.drop_duplicates(["enzyme_id", "site_id"])
+                .rename(columns={"enzyme_id": "source_id", "site_id": "target_id"})[["source_id", "target_id",
+                                                                                      *CONTEXT_COLUMNS]])
+    return edges.merge(per_pair, on=["source_id", "target_id"], how="left")
+
+
 def read(cache, resolver, sites=None, proteins=None, min_percentile: float = MIN_PERCENTILE,
-         from_installed: str | None = None, **options) -> pd.DataFrame:
+         from_installed: str | None = None, context: dict | None = None, **options) -> pd.DataFrame:
     """Kinase -> site edges predicted for ``sites`` (canonical site ids). Without ``sites`` nothing is scored: the
     source predicts, it has no list of edges of its own. ``df.attrs["provenance"]`` records ptmlink's version and
-    commit and the sha256 of the Kinase Library download (null for an installed copy)."""
+    commit and the sha256 of the Kinase Library download (null for an installed copy).
+
+    ``context`` (set by ``build(..., context=...)``, which checks it): the walk parameters, the networks and the
+    expression list passed to ``ptmlink.score``. The edges then also have ``CONTEXT_COLUMNS``, and
+    ``df.attrs["context"]`` is ptmlink's record of them (networks with sha256s and counts, the expression gate)."""
     _known(options)
     ptmlink = _import()
     wanted = [s for s in sites or () if parse_id(s)["kind"] == "site"]
     if not wanted:
-        return _empty({})
+        return _empty({}, context=context)
     library = _library(cache, from_installed)
     dropped: dict[str, int] = {}
 
@@ -151,11 +200,12 @@ def read(cache, resolver, sites=None, proteins=None, min_percentile: float = MIN
 
     if not resolver.sequence_of:
         drop("site: no canonical sequence for its protein", len(wanted))
-        return _empty(dropped)
+        return _empty(dropped, context=context)
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "links"
         ptmlink.score(pd.DataFrame({"site_id": wanted}), sequences=dict(resolver.sequence_of), library=library,
-                      min_percentile=float(min_percentile), out=out, cache=cache.folder(NAME))
+                      min_percentile=float(min_percentile), out=out, cache=cache.folder(NAME),
+                      **_context_args(context))
         report = ptmlink.check(out)
         if not report.ok:
             raise ValueError("ptmlink's bundle does not pass its own check: "
@@ -178,8 +228,15 @@ def read(cache, resolver, sites=None, proteins=None, min_percentile: float = MIN
     added = _by_gene(links, edges, resolver, constants, drop)
     if added:
         edges = pd.concat([edges, pd.DataFrame(added, columns=EDGE_COLUMNS)], ignore_index=True)
+    record = None
+    if context:
+        record = {"ptmlink_version": manifest["generator"]["version"],
+                  "networks": {k: v for k, v in _no_paths(manifest.get("context", {}).get("networks", {})).items()
+                               if context.get(k)},                     # only the networks given
+                  "rwr": manifest.get("context", {}).get("rwr"), "gate": _no_paths(manifest.get("gate"))}
+        edges = _with_context(edges, links)
     if edges.empty:
-        return _empty(dropped, provenance)
+        return _empty(dropped, provenance, context=context, record=record)
 
     labels = dict(zip(links["enzyme_id"], links["enzyme_gene"]))
     df = edges.sort_values(["target_id", "source_id"]).reset_index(drop=True)
@@ -187,4 +244,6 @@ def read(cache, resolver, sites=None, proteins=None, min_percentile: float = MIN
     df["target_gene"] = [resolver.gene_of.get(parse_id(s)["uniprot"]) for s in df["target_id"]]
     df.attrs["dropped"] = dropped
     df.attrs["provenance"] = provenance
+    if record is not None:
+        df.attrs["context"] = record
     return df

@@ -32,6 +32,35 @@ def _source_options(pairs: list[str]) -> dict:
     return out
 
 
+def _context(args) -> dict | None:
+    """build's context from the --context-* flags, or None without them. Nothing has a default."""
+    flags = (args.context_rwr, args.context_omnipath, args.context_string_links, args.context_string_aliases,
+             args.context_string_threshold, args.context_expressed)
+    if not any(flags):
+        return None
+    context = {}
+    if args.context_rwr:
+        parts = args.context_rwr.split(",")
+        if len(parts) != 3:
+            raise SystemExit("ptmweave: --context-rwr RESTART,TOL,MAX_ITER (three values, no defaults)")
+        try:
+            context["rwr"] = {"restart": float(parts[0]), "tol": float(parts[1]), "max_iter": int(parts[2])}
+        except ValueError:
+            raise SystemExit(f"ptmweave: --context-rwr {args.context_rwr!r}: RESTART and TOL are numbers, "
+                             "MAX_ITER a whole number") from None
+    if args.context_omnipath:
+        context["omnipath"] = True
+    string = (args.context_string_links, args.context_string_aliases, args.context_string_threshold)
+    if any(string):
+        if not all(string):
+            raise SystemExit("ptmweave: STRING context needs --context-string-links, --context-string-aliases and "
+                             "--context-string-threshold")
+        context["string"] = {"links": string[0], "aliases": string[1], "threshold": int(string[2])}
+    if args.context_expressed:
+        context["expressed"] = args.context_expressed
+    return context
+
+
 def cmd_sources(args) -> int:
     from .connectors import sources
 
@@ -82,7 +111,7 @@ def cmd_build(args) -> int:
         net = build(args.entities, sources=args.sources.split(",") if args.sources else None,
                     min_evidence=args.min_evidence, expand=args.expand, min_score=min_score,
                     expressed_in=args.expressed_in, mapping=args.mapping, cache=args.cache, offline=args.offline,
-                    use_index=not args.no_index, edge_resources=args.edge_resources,
+                    use_index=not args.no_index, edge_resources=args.edge_resources, context=_context(args),
                     source_options=_source_options(args.option))
     for w in caught:
         print(f"warning: {w.message}", file=sys.stderr)
@@ -116,18 +145,24 @@ def cmd_check(args) -> int:
     problems = check(args.directory)
     for p in problems:
         print(f"check: {p}")
-    print("check: valid ptmweave-network/1" if not problems else f"check: {len(problems)} problem(s)")
+    if problems:
+        print(f"check: {len(problems)} problem(s)")
+    else:
+        from pathlib import Path
+
+        fmt = json.loads((Path(args.directory) / "manifest.json").read_text())["format"]
+        print(f"check: valid {fmt}")
     return 1 if problems else 0
 
 
 def cmd_licences(args) -> int:
     from pathlib import Path
 
-    from ._format import FORMAT, resource_lines
+    from ._format import FORMATS, resource_lines
 
     m = json.loads((Path(args.directory) / "manifest.json").read_text())   # no tables needed: fast, no pandas
-    if m.get("format") != FORMAT:
-        raise ValueError(f"{args.directory}: format {m.get('format')!r}, expected {FORMAT!r}")
+    if m.get("format") not in FORMATS:
+        raise ValueError(f"{args.directory}: format {m.get('format')!r}, expected one of {', '.join(FORMATS)}")
     if args.json:
         print(json.dumps({"licences": m["licences"], "sources": m["sources"]}, indent=1))
         return 0
@@ -195,6 +230,13 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--csv", action="store_true", help="also write nodes.csv and edges.csv")
     p.add_argument("--edge-resources", action="store_true",
                    help="also write edge_resources.parquet: the resources behind each edge (OmniPath names them)")
+    g = p.add_argument_group("context (ptmlink; makes the network format 2; no defaults)")
+    g.add_argument("--context-rwr", metavar="RESTART,TOL,MAX_ITER", help="random walk with restart parameters")
+    g.add_argument("--context-omnipath", action="store_true", help="walk on the whole OmniPath protein-protein layer")
+    g.add_argument("--context-string-links", metavar="FILE", help="STRING protein.links file (not downloaded)")
+    g.add_argument("--context-string-aliases", metavar="FILE", help="STRING protein.aliases file")
+    g.add_argument("--context-string-threshold", metavar="N", help="STRING combined-score threshold")
+    g.add_argument("--context-expressed", metavar="FILE", help="expressed proteins, one column uniprot (gate)")
     p.add_argument("--cache", help=cache_help)
     p.add_argument("--offline", action="store_true", help="use only cached files")
     p.add_argument("--no-index", action="store_true",

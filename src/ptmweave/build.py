@@ -17,7 +17,7 @@ from . import __version__, connectors
 from . import index as _index
 from .cache import Cache
 from .ids import ACCESSION_IN_TEXT, Resolver, parse_id
-from .network import EDGE_COLUMNS, EVIDENCE, FORMAT, RESOURCE_COLUMNS, Network
+from .network import CONTEXT_COLUMNS, EDGE_COLUMNS, EVIDENCE, FORMAT, NODE_COLUMNS, RESOURCE_COLUMNS, Network
 
 INPUT_COLUMNS = ("uniprot", "protein", "gene", "residue", "position", "ptm", "site")
 
@@ -120,6 +120,78 @@ def _evidence_allowed(min_evidence) -> list[str]:
     return list(EVIDENCE[: EVIDENCE.index(min_evidence) + 1])
 
 
+CONTEXT_KEYS = ("rwr", "omnipath", "string", "expressed")
+RWR_KEYS = ("restart", "tol", "max_iter")
+STRING_KEYS = ("links", "aliases", "threshold")
+# Read on 2026-12-24 at https://string-db.org/cgi/access: "All data and download files in STRING are freely available
+# under the Creative Commons Attribution 4.0 (CC BY 4.0) licence"; "please credit STRING and indicate any changes"
+STRING_LICENCE = "STRING: CC BY 4.0 (used for context; credit STRING and indicate changes)"
+
+
+def _context_spec(context, names: list[str]) -> dict | None:
+    """The checked ``context`` argument of build. Every key is ptmweave's or ptmlink's own; nothing has a default:
+    ptmlink publishes none for the walk, and a value that looks reasonable is still a tuning choice."""
+    if context is None:
+        return None
+    if not isinstance(context, dict):
+        raise TypeError(f"context must be a dict with the keys {', '.join(CONTEXT_KEYS)}")
+    unknown = sorted(set(context) - set(CONTEXT_KEYS))
+    if unknown:
+        raise ValueError(f"context: unknown key(s) {', '.join(unknown)}; known: {', '.join(CONTEXT_KEYS)}")
+    if "kinase_library" not in names:
+        raise ValueError("context is computed by ptmlink for the kinase_library source; add it to sources")
+    rwr = context.get("rwr")
+    if rwr is None:
+        raise ValueError("context needs rwr={'restart': ..., 'tol': ..., 'max_iter': ...}: ptmlink has no default "
+                         "for the random walk")
+    if not isinstance(rwr, dict) or sorted(rwr) != sorted(RWR_KEYS):
+        raise ValueError("context: rwr needs exactly the keys restart, tol and max_iter")
+    omni = context.get("omnipath", False)
+    if not isinstance(omni, bool):
+        raise TypeError(f"context: omnipath={omni!r}; True (the whole OmniPath protein-protein layer) or False")
+    string = context.get("string")
+    if string is not None and (not isinstance(string, dict) or sorted(string) != sorted(STRING_KEYS)):
+        raise ValueError("context: string needs exactly the keys links, aliases and threshold (STRING's own files, "
+                         "which ptmweave does not download)")
+    if not omni and string is None:
+        raise ValueError("context needs at least one network: omnipath=True or string={...}")
+    expressed = context.get("expressed")
+    if expressed is not None and not Path(expressed).is_file():
+        raise ValueError(f"context: expressed={expressed!r} is not a file (one column, uniprot)")
+    return {"rwr": dict(rwr), "omnipath": omni, "string": dict(string) if string else None, "expressed": expressed}
+
+
+def _omnipath_layer(cache, resolver, fingerprint, options: dict, use_index: bool, folder: Path) -> tuple[Path, dict]:
+    """The whole OmniPath protein-protein layer (not the built subgraph: a random walk is not local) as a format 1
+    folder for ptmlink, under the licence options of the build's OmniPath source. Returns (folder, record)."""
+    mod = connectors.module("omnipath")
+    opts = {k: v for k, v in options.items() if k in ("licence", "complexes", "exclude_no_redistribution",
+                                                      "min_curated_resources")}
+    opts["datasets"] = ["omnipath"]
+    _ensure_cached(cache, "omnipath", mod, **opts)
+    if use_index:
+        e, _ = _index.read(cache, "omnipath", mod, resolver, fingerprint, opts)
+    else:
+        e = mod.read(cache, resolver, **opts)
+    attrs = dict(e.attrs)
+    e = e[e["edge_type"] == "protein-protein"]
+    ids = sorted(set(e["source_id"]) | set(e["target_id"]))
+    nodes = pd.DataFrame({"id": ids, "kind": "protein", "uniprot": ids, "gene": [resolver.gene_of.get(i) for i in ids],
+                          "residue": None, "position": None, "ptm": None, "in_input": False}, columns=NODE_COLUMNS)
+    meta = mod.meta(cache, **opts)
+    manifest = {"format": FORMAT, "ptmweave_version": __version__,
+                "created": dt.datetime.now(dt.UTC).replace(microsecond=0).isoformat(),
+                "input": {"note": "the whole OmniPath protein-protein layer, the context network of a build"},
+                "sources": {"omnipath": {**meta, "options": opts}}, "filters": {}, "unmapped": [],
+                "licences": licence_summary(e, {"omnipath": meta}, []), "counts": {}}
+    Network(nodes, e.reindex(columns=EDGE_COLUMNS), manifest).write(folder)
+    names = sorted({x.strip() for t in e["licence"].dropna().unique() for x in str(t).split(";") if x.strip()})
+    record = {"licence": opts.get("licence", "commercial"), "edges": len(e), "licences": names,
+              "no_redistribution_resources": dict(attrs.get("no_redistribution_resources", {})),
+              "non_commercial": bool(meta["non_commercial"]) or opts.get("licence") == "academic"}
+    return folder, record
+
+
 def _ensure_cached(cache: Cache, name: str, mod, **options):
     if not cache.records(name):
         if cache.offline:
@@ -168,7 +240,7 @@ def build(entities, sources: list[str] | None = None, *, min_evidence: str | Non
           min_score: dict | None = None, expressed_in: str | None = None, expression_source: str = "proteomicsdb",
           mapping=None, cache: Cache | str | Path | None = None, offline: bool = False,
           source_options: dict | None = None, use_index: bool = True, use_graph: bool | None = None,
-          edge_resources: bool = False) -> Network:
+          edge_resources: bool = False, context: dict | None = None) -> Network:
     """Build a network on the entities of a table (a path to CSV/TSV or a DataFrame).
 
     - ``use_graph``: read indexed edge sources through the memory-mapped CSR graph (``ptmweave.graph``), built from
@@ -191,6 +263,13 @@ def build(entities, sources: list[str] | None = None, *, min_evidence: str | Non
     - ``edge_resources``: also keep the resources behind each edge (OmniPath names them: SIGNOR, PhosphoSite, ...)
       as ``Network.edge_resources``, written beside the network as ``edge_resources.parquet``. Opt-in; the edges, and
       their ``source_db``, are the same either way. A source that names no resources has no rows there.
+    - ``context``: ptmlink's context of the Kinase Library's predicted links, which makes the network **format 2**
+      (``ptmweave-network/2``: five more edge columns, ``CONTEXT_COLUMNS``, and a manifest ``context`` block). Keys:
+      ``rwr={"restart", "tol", "max_iter"}`` (required, no defaults), ``omnipath=True`` (the whole OmniPath
+      protein-protein layer, under the build's OmniPath licence options) and/or ``string={"links", "aliases",
+      "threshold"}`` (STRING's own files; ptmweave does not download them), and optionally ``expressed`` (a file
+      with one column ``uniprot``: ptmlink's expression gate). Needs ``kinase_library`` in ``sources``. Without
+      ``context`` the network is format 1, as before.
     """
     cache = cache if isinstance(cache, Cache) else Cache(cache, offline=offline)
     if use_graph is None:
@@ -213,6 +292,7 @@ def build(entities, sources: list[str] | None = None, *, min_evidence: str | Non
             raise ValueError(f"{n} gives {connectors.info(n)['kind']}, not edges or sites; it cannot be a network source")
     site_names = [n for n in names if connectors.info(n)["kind"] == "sites"]
     names = [n for n in names if n not in site_names]
+    ctx = _context_spec(context, names)
 
     manifest_sources, notes = {}, []
     resolver, fingerprint, meta, note = load_resolver(cache, mapping)
@@ -224,6 +304,20 @@ def build(entities, sources: list[str] | None = None, *, min_evidence: str | Non
     df, input_record = _read_entities(entities)
     proteins, sites, unmapped = resolve_entities(df, resolver)
     covered = proteins | {parse_id(s)["uniprot"] for s in sites}
+
+    # context: the networks ptmlink walks on (format 1 folders), made before the Kinase Library is scored
+    import tempfile
+
+    ctx_tmp = tempfile.TemporaryDirectory(prefix="ptmweave-context-") if ctx else None
+    ctx_args, layer = None, None
+    if ctx:
+        ctx_args = {"rwr": ctx["rwr"], "omnipath": None, "string": ctx["string"], "expressed": ctx["expressed"]}
+        if ctx["omnipath"]:
+            ctx_args["omnipath"], layer = _omnipath_layer(cache, resolver, fingerprint,
+                                                          source_options.get("omnipath", {}), use_index,
+                                                          Path(ctx_tmp.name) / "omnipath")
+    columns = EDGE_COLUMNS + (CONTEXT_COLUMNS if ctx else [])
+    ctx_record = None
 
     # edges
     frames, labels, support, behind_edges = [], {}, {}, {}
@@ -239,7 +333,10 @@ def build(entities, sources: list[str] | None = None, *, min_evidence: str | Non
         elif use_index and getattr(mod, "INDEXABLE", False):
             e, ix = _index.read(cache, n, mod, resolver, fingerprint, opts, targets=targets)
         else:
-            e, ix = mod.read(cache, resolver, sites=sorted(sites), proteins=sorted(covered), **opts), None
+            extra = {"context": ctx_args} if ctx and n == "kinase_library" else {}
+            e, ix = mod.read(cache, resolver, sites=sorted(sites), proteins=sorted(covered), **opts, **extra), None
+            if extra:
+                ctx_record = dict(e.attrs.get("context") or {})
         e = e[e["target_id"].isin(targets)]          # every edge the build can use ends at an entity
         meta = mod.meta(cache, **opts)
         if ix:
@@ -271,8 +368,10 @@ def build(entities, sources: list[str] | None = None, *, min_evidence: str | Non
             col = f"{side}_gene"
             if col in e:
                 labels.update({i: g for i, g in zip(e[f"{side}_id"], e[col]) if isinstance(g, str) and g})
-        frames.append(e.reindex(columns=EDGE_COLUMNS))
-    edges = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=EDGE_COLUMNS)
+        frames.append(e.reindex(columns=columns))
+    edges = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=columns)
+    if ctx_tmp is not None:
+        ctx_tmp.cleanup()
 
     # filters
     edges = edges[edges["evidence_class"].isin(allowed)]
@@ -341,6 +440,9 @@ def build(entities, sources: list[str] | None = None, *, min_evidence: str | Non
         "input": input_record, "sources": manifest_sources, "filters": filters, "unmapped": unmapped,
         "licences": licence_summary(edges, manifest_sources, notes), "counts": {},
     }
+    if ctx:
+        manifest["format"] = "ptmweave-network/2"
+        manifest["context"] = _context_manifest(ctx, ctx_record or {}, layer, manifest["licences"])
     if not edge_resources:
         return Network(nodes, edges, manifest)
     tables = []
@@ -351,6 +453,44 @@ def build(entities, sources: list[str] | None = None, *, min_evidence: str | Non
     table = pd.concat(tables, ignore_index=True) if tables else pd.DataFrame(columns=RESOURCE_COLUMNS)
     manifest["edge_resources"] = {"sources": sorted(behind_edges)}
     return Network(nodes, edges, manifest, table[RESOURCE_COLUMNS])
+
+
+def _context_manifest(ctx: dict, record: dict, layer: dict | None, licences: dict) -> dict:
+    """The manifest's context block, and the context networks' licences merged into the licence summary."""
+    expressed = None
+    if ctx["expressed"]:
+        p = Path(ctx["expressed"])
+        expressed = {"file": p.name, "sha256": hashlib.sha256(p.read_bytes()).hexdigest(),
+                     "gate": (record.get("gate") or {})}
+    out = {"source": "kinase_library", "ptmlink_version": record.get("ptmlink_version") or _ptmlink_version(),
+           "rwr": ctx["rwr"], "networks": record.get("networks") or {}, "expressed": expressed,
+           "columns": list(CONTEXT_COLUMNS)}
+    if not out["networks"]:
+        out["networks"] = {n: {"not_run": record.get("not_run", "ptmlink computed no context")}
+                           for n in ("omnipath", "string") if (ctx["omnipath"] if n == "omnipath" else ctx["string"])}
+    if layer is not None:
+        out["omnipath_layer"] = {"licence": layer["licence"], "edges": layer["edges"]}
+        licences["licences"] = sorted(set(licences["licences"]) | {f"{x} (used for context)" for x in layer["licences"]})
+        if layer["no_redistribution_resources"]:
+            licences["no_redistribution"] = True
+            licences["notes"].insert(0, "The context network has OmniPath resources that do not allow "
+                                        "redistribution: " + ", ".join(sorted(layer["no_redistribution_resources"])))
+        if layer["non_commercial"]:
+            licences["non_commercial"] = True
+            licences["notes"].insert(0, "The context network was built with OmniPath licence='academic'")
+    if ctx["string"]:
+        licences["licences"] = sorted(set(licences["licences"]) | {STRING_LICENCE})
+        out["string"] = {"threshold": int(ctx["string"]["threshold"]),
+                         "files": {k: Path(ctx["string"][k]).name for k in ("links", "aliases")}}
+    return out
+
+
+def _ptmlink_version() -> str:
+    try:
+        import ptmlink
+        return ptmlink.__version__
+    except ImportError:
+        return "unknown"
 
 
 def _site_report(cache, name, resolver, fingerprint, opts, nodes, input_sites) -> dict:

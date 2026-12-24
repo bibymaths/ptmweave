@@ -1,0 +1,570 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bibymaths.github.io/ptmweave/schema/network-v2.schema.json",
+  "title": "ptmweave network, format v2",
+  "description": "Network format 2: format 1 plus the context of ptmlink's predicted links. Every edge has five more columns (null where they do not apply: edges of other sources, a network not given, no expression list), and the manifest has a context block. ptmweave writes format 2 only for a build with context; every other network is format 1.",
+  "type": "object",
+  "required": [
+    "manifest",
+    "nodes",
+    "edges"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "manifest": {
+      "$ref": "#/$defs/manifest"
+    },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/node"
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/edge"
+      }
+    }
+  },
+  "$defs": {
+    "ptm": {
+      "enum": [
+        "phospho",
+        "acetyl",
+        "ubiquitin",
+        "sumo",
+        "methyl",
+        "glcnac",
+        "nglyco",
+        "nitrosyl",
+        "palmitoyl",
+        "hydroxyl",
+        "succinyl",
+        "sulfation",
+        "crotonyl",
+        "malonyl",
+        "neddyl",
+        "citrullin",
+        "adpribosyl",
+        "carbonyl",
+        "cleavage"
+      ]
+    },
+    "evidence_class": {
+      "enum": [
+        "curated",
+        "high-throughput",
+        "predicted",
+        "co-evolution"
+      ]
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "node": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "uniprot",
+        "gene",
+        "residue",
+        "position",
+        "ptm",
+        "in_input"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Z0-9]+(-[A-Z]-[1-9][0-9]*-[a-z]+)?$"
+        },
+        "kind": {
+          "enum": [
+            "protein",
+            "site"
+          ]
+        },
+        "uniprot": {
+          "type": "string",
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "gene": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "residue": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[ACDEFGHIKLMNPQRSTVWY]$"
+        },
+        "position": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "ptm": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ptm"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "in_input": {
+          "type": "boolean",
+          "description": "the entity is in the user's input table"
+        }
+      },
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "site"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "residue": {
+            "type": "string"
+          },
+          "position": {
+            "type": "integer"
+          },
+          "ptm": {
+            "$ref": "#/$defs/ptm"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "residue": {
+            "type": "null"
+          },
+          "position": {
+            "type": "null"
+          },
+          "ptm": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    "edge": {
+      "type": "object",
+      "required": [
+        "source_id",
+        "target_id",
+        "edge_type",
+        "sign",
+        "score",
+        "evidence_class",
+        "source_db",
+        "db_version",
+        "reference",
+        "licence",
+        "context_omnipath",
+        "context_omnipath_dc",
+        "context_string",
+        "context_string_dc",
+        "gate"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "source_id": {
+          "type": "string"
+        },
+        "target_id": {
+          "type": "string"
+        },
+        "edge_type": {
+          "enum": [
+            "enzyme->site",
+            "tf->gene",
+            "ptm<->ptm",
+            "protein-protein"
+          ]
+        },
+        "sign": {
+          "enum": [
+            -1,
+            0,
+            1
+          ],
+          "description": "+1 activating or adding the mark, -1 inhibiting or removing it, 0 unknown or not signed"
+        },
+        "score": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "the source's own score, on the source's scale"
+        },
+        "evidence_class": {
+          "$ref": "#/$defs/evidence_class"
+        },
+        "source_db": {
+          "type": "string"
+        },
+        "db_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reference": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "PMIDs (PMID:n) or DOIs (doi:...), separated by ';', where the source gives them"
+        },
+        "licence": {
+          "type": "string"
+        },
+        "context_omnipath": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "ptmlink: random walk with restart from the kinase to the site's protein in the whole OmniPath protein-protein layer, a probability",
+          "maximum": 1
+        },
+        "context_omnipath_dc": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "ptmlink: context_omnipath divided by the stationary probability at the protein (degree correction)"
+        },
+        "context_string": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "ptmlink: as context_omnipath, on the STRING network given",
+          "maximum": 1
+        },
+        "context_string_dc": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "ptmlink: as context_omnipath_dc, on the STRING network given"
+        },
+        "gate": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "ptmlink: whether the kinase is in the expression list given (null without a list, or without a kinase accession)"
+        }
+      }
+    },
+    "file": {
+      "type": "object",
+      "required": [
+        "file",
+        "url",
+        "retrieved",
+        "sha256"
+      ],
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "retrieved": {
+          "type": "string"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "licence": {
+          "type": "string"
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "title",
+        "status",
+        "version",
+        "licence",
+        "licence_url",
+        "non_commercial",
+        "redistribution",
+        "files"
+      ],
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "on",
+            "opt-in",
+            "off"
+          ]
+        },
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "licence": {
+          "type": "string"
+        },
+        "licence_url": {
+          "type": "string"
+        },
+        "non_commercial": {
+          "type": "boolean"
+        },
+        "redistribution": {
+          "enum": [
+            "yes",
+            "no",
+            "share-alike",
+            "per-resource",
+            "unknown"
+          ]
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/file"
+          }
+        },
+        "options": {
+          "type": "object"
+        },
+        "citation": {
+          "type": "string"
+        },
+        "score_kind": {
+          "type": "string",
+          "description": "what the source's score is: count, percentile, probability, confidence, or none (no score)"
+        },
+        "score_range": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "lowest and highest value of the score's scale; null = unbounded on that side, or no score"
+        }
+      }
+    },
+    "manifest": {
+      "type": "object",
+      "required": [
+        "format",
+        "ptmweave_version",
+        "created",
+        "input",
+        "sources",
+        "filters",
+        "unmapped",
+        "licences",
+        "counts",
+        "context"
+      ],
+      "properties": {
+        "format": {
+          "const": "ptmweave-network/2"
+        },
+        "ptmweave_version": {
+          "type": "string"
+        },
+        "created": {
+          "type": "string"
+        },
+        "input": {
+          "type": "object",
+          "required": [
+            "sha256",
+            "rows"
+          ],
+          "properties": {
+            "file": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "sha256": {
+              "$ref": "#/$defs/sha256"
+            },
+            "rows": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "sources": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/source"
+          }
+        },
+        "filters": {
+          "type": "object"
+        },
+        "unmapped": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "entity",
+              "reason"
+            ],
+            "properties": {
+              "entity": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "licences": {
+          "type": "object",
+          "required": [
+            "licences",
+            "non_commercial",
+            "no_redistribution"
+          ],
+          "properties": {
+            "licences": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "non_commercial": {
+              "type": "boolean",
+              "description": "some data in the network may not be used commercially"
+            },
+            "no_redistribution": {
+              "type": "boolean",
+              "description": "some data may not be redistributed, or their terms are unknown"
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "counts": {
+          "type": "object",
+          "required": [
+            "nodes",
+            "edges"
+          ],
+          "properties": {
+            "nodes": {
+              "type": "integer"
+            },
+            "edges": {
+              "type": "integer"
+            }
+          }
+        },
+        "context": {
+          "type": "object",
+          "required": [
+            "source",
+            "ptmlink_version",
+            "rwr",
+            "networks",
+            "expressed",
+            "columns"
+          ],
+          "description": "how the context columns were made: ptmlink's own record of each network (files with sha256, graph counts, credit and changes), the walk parameters as given (ptmlink has no defaults), and the expression list",
+          "properties": {
+            "source": {
+              "const": "kinase_library"
+            },
+            "ptmlink_version": {
+              "type": "string"
+            },
+            "rwr": {
+              "type": "object",
+              "required": [
+                "restart",
+                "tol",
+                "max_iter"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "restart": {
+                  "type": "number"
+                },
+                "tol": {
+                  "type": "number"
+                },
+                "max_iter": {
+                  "type": "integer"
+                }
+              }
+            },
+            "networks": {
+              "type": "object",
+              "minProperties": 1
+            },
+            "expressed": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "columns": {
+              "const": [
+                "context_omnipath",
+                "context_omnipath_dc",
+                "context_string",
+                "context_string_dc",
+                "gate"
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

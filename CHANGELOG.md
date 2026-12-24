@@ -9,6 +9,12 @@ All notable changes are listed here, newest first.
   now name the misspelt field and list the known fields or options.
 - `read` and `check` reject extra node or edge columns instead of silently dropping them. Network format remains v1.
 ### Added
+- **Network format 2** (`ptmweave-network/2`), written only by `build(..., context={...})` (`--context-*` flags):
+  format 1 plus five edge columns of ptmlink's context (`context_omnipath`, `context_omnipath_dc`, `context_string`,
+  `context_string_dc`, `gate`) and a manifest `context` block (#15, owner's decision of 2026-12-24). The walk
+  parameters have no defaults. The OmniPath context network is the whole protein-protein layer; STRING uses the
+  user's own files. **Every other build is format 1, unchanged.** `read` and `check` accept both formats, strictly;
+  `schema/network-v2.schema.json` is new. The `kinase` extra now needs `ptmlink>=0.2`.
 - `build(..., edge_resources=True)` (`ptmweave build --edge-resources`) keeps the resources behind each edge as
   `Network.edge_resources`, written beside the network as `edge_resources.parquet` and named in the manifest (#16,
   ptmlink#10). Opt-in. The edges and their `source_db` do not change, so network format 1 and every reader are as they
