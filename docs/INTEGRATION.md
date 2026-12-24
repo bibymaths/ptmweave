@@ -110,8 +110,14 @@ ptmcurve reads the table with `--id-map` (0.5.0). chronosptm has no local checko
 **W-4. `-1` is not always canonical. Applied in ptmweave 0.3.0:** a site on `ACC-1` has status `isoform`, as in
 ptmcurve and phoskintime (owner's decision, 2026-12-22).
 
-**W-3. Map isoform sites by their sequence window.** Plan only, it needs a new status:
-[proposals/isoform-sites](proposals/isoform-sites.md).
+**W-3. Map isoform sites by their sequence window. Built in ptmweave, opt-in** (2026-12-24, not released; owner's
+decisions of that day): `ptmweave map --isoforms window`, status `mapped_from_isoform`, columns `source_accession` and
+`source_position`, an optional `peptide` input column, and usable ids kept unique (see
+[identifiers](identifiers.md#sites-on-isoforms-by-sequence-window-opt-in)). Without the option the output is as before.
+**Proposal for ptmcurve (`--id-map`) and phoskintime (`study map`):** accept `mapped_from_isoform` as a usable id, like
+`ok`, and allow (or ignore) the two extra columns. The rule that two entities with one id are an error can stay: `map`
+never gives two usable rows one id, except for the same isoform site given twice, as with `ok` rows. Until they add
+it, both refuse such a table, which is correct. The plan: [proposals/isoform-sites](proposals/isoform-sites.md).
 
 ## phoskintime-vis and phoskintime-ude
 

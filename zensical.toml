@@ -22,6 +22,7 @@ nav = [
     "sources/index.md",
     "sources/omnipath.md",
     "sources/uniprot.md",
+    "sources/uniprot_isoforms.md",
     "sources/ptmcode.md",
     "sources/kinase_library.md",
     "sources/proteomicsdb.md",

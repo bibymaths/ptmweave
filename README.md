@@ -30,6 +30,7 @@ package: each user downloads it into a local cache. A network you build contains
 |---|---|---|---|
 | [OmniPath](https://omnipathdb.org/) | enzyme–PTM pairs, TF–target (CollecTRI), protein interactions | **on** (evidence from resources that allow commercial use; all resources opt-in) | per original resource |
 | [UniProt](https://www.uniprot.org/) | identifier mapping, canonical sequences | **on** | CC BY 4.0 |
+| [UniProt isoform sequences](https://www.uniprot.org/help/canonical_and_isoforms) | isoform sequences, only for `map --isoforms window` | **on** | CC BY 4.0 |
 | [PTMcode 2](https://ptmcode.embl.de/) | PTM–PTM associations | opt-in | CC BY-NC-SA 3.0 |
 | [Kinase Library](https://github.com/TheKinaseLibrary/kinase-library) | predicted kinase–site scores (scored by [ptmlink](https://github.com/bibymaths/ptmlink)) | opt-in | CC BY-NC-SA 3.0 |
 | [ProteomicsDB](https://www.proteomicsdb.org/) | protein expression, for filtering | opt-in | CC BY 2.5 data; service for research purposes |

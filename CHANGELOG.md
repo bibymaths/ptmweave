@@ -3,6 +3,16 @@ All notable changes are listed here, newest first.
 
 ## [Unreleased]
 
+### Added
+- `ptmweave map --isoforms window` (`pw.map(..., isoforms="window")`, opt-in, #12): a site on a numbered isoform
+  (`ACC-1` included) gets the canonical id when its 15-residue window occurs exactly once in the canonical sequence,
+  with the new status `mapped_from_isoform` and two more columns, `source_accession` and `source_position`. Usable ids
+  stay unique: a canonical row keeps its id, and isoform rows that share an id with no canonical row are none mapped
+  (owner's decision, 2026-12-24). With this option an optional `peptide` input column requires every peptide to occur
+  in the canonical sequence. **Without the option the output is unchanged**; `build` does not use it.
+- New source `uniprot_isoforms` (UniProt REST, `includeIsoform=true`; CC BY 4.0, read 2026-12-24), read only by that
+  option.
+
 ## [0.4.0] - 2026-12-24
 
 ### Changed

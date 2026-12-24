@@ -150,3 +150,23 @@ parts of our databases." Used only to map gene symbols, entry names and isoforms
 residues against the canonical sequence: human reviewed entries (Swiss-Prot) from the REST API. The release is read \
 from the X-UniProt-Release response header."""
 citation = "The UniProt Consortium (2025) UniProt: the Universal Protein Knowledgebase in 2025. Nucleic Acids Res 53:D609-D617. doi:10.1093/nar/gkae1010"
+
+[uniprot_isoforms]
+score_kind = "none"
+status = "on"
+kind = "mapping"
+title = "UniProt isoform sequences"
+homepage = "https://www.uniprot.org/help/canonical_and_isoforms"
+licence = "CC BY 4.0"
+licence_url = "https://www.uniprot.org/help/license"
+checked = "2026-12-24"
+non_commercial = false
+redistribution = "yes"
+notes = """\
+"We have chosen to apply the Creative Commons Attribution 4.0 International (CC BY 4.0) License to all copyrightable \
+parts of our databases." (help/license, last modified 2024-12-18, read again 2026-12-24.) Used only by \
+`ptmweave map --isoforms window`, never by build: the canonical and manually reviewed isoform sequences of the human \
+reviewed entries, from the REST API with includeIsoform=true (help/api_queries; help/retrieve_sets: "all canonical \
+sequences plus all manually reviewed isoform sequences described within UniProtKB/Swiss-Prot"). About 12 MB gzip \
+(release 2026_04). The release is read from the X-UniProt-Release response header."""
+citation = "The UniProt Consortium (2025) UniProt: the Universal Protein Knowledgebase in 2025. Nucleic Acids Res 53:D609-D617. doi:10.1093/nar/gkae1010"

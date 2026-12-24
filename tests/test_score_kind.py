@@ -20,6 +20,7 @@ EXPECTED = {
     "dbptm": ("none", None),
     "proteomicsdb": ("none", None),
     "uniprot": ("none", None),
+    "uniprot_isoforms": ("none", None),
 }
 
 

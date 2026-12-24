@@ -65,10 +65,10 @@ def cmd_sources(args) -> int:
     from .connectors import sources
 
     rows = sources()
-    print(f"{'source':<16}{'status':<8}{'kind':<12}{'licence':<34}checked")
+    print(f"{'source':<18}{'status':<8}{'kind':<12}{'licence':<34}checked")
     for name, e in rows.items():
         lic = e["licence"] if len(e["licence"]) <= 32 else e["licence"][:31] + "…"
-        print(f"{name:<16}{e['status']:<8}{e['kind']:<12}{lic:<34}{e['checked']}")
+        print(f"{name:<18}{e['status']:<8}{e['kind']:<12}{lic:<34}{e['checked']}")
     if args.verbose:
         for name, e in rows.items():
             print(f"\n{name} ({e['title']}, {e['homepage']}): {e['status']}")
@@ -125,7 +125,8 @@ def cmd_build(args) -> int:
 def cmd_map(args) -> int:
     from .idmap import map_entities
 
-    out = map_entities(args.entities, key=args.key, mapping=args.mapping, cache=args.cache, offline=args.offline)
+    out = map_entities(args.entities, key=args.key, mapping=args.mapping, cache=args.cache, offline=args.offline,
+                       isoforms=args.isoforms)
     out.to_csv(args.output, index=False)
     counts = out["status"].value_counts()
     print(f"{len(out)} rows: " + ", ".join(f"{k} {v}" for k, v in counts.items()))
@@ -251,6 +252,9 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("-o", "--output", required=True, help="the id table to write (CSV)")
     p.add_argument("--key", metavar="COL", help="an input column to copy into the output, so that you can join on it")
     p.add_argument("--mapping", help="identifier mapping table instead of the cached UniProt table")
+    p.add_argument("--isoforms", choices=["window"],
+                   help="map sites on isoforms by their 15-residue window (status mapped_from_isoform; opt-in; "
+                        "reads an optional peptide column)")
     p.add_argument("--cache", help=cache_help)
     p.add_argument("--offline", action="store_true", help="use only cached files")
     p.set_defaults(func=cmd_map)

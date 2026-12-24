@@ -8,6 +8,7 @@ describes it. Before a connector was written, ptmweave read the source's terms. 
 |---|---|---|---|---|
 | [OmniPath](omnipath.md) | enzyme–PTM pairs, TF–target (CollecTRI), signalling interactions | **on** | per original resource | 2026-12-20 |
 | [UniProt](uniprot.md) | identifier mapping, canonical sequences | **on** | CC BY 4.0 | 2026-12-20 |
+| [UniProt isoform sequences](uniprot_isoforms.md) | isoform sequences, for `map --isoforms window` only | **on** | CC BY 4.0 | 2026-12-24 |
 | [PTMcode 2](ptmcode.md) | PTM–PTM associations | opt-in | CC BY-NC-SA 3.0 | 2026-12-20 |
 | [Kinase Library](kinase_library.md) | predicted kinase–site scores, through ptmlink | opt-in | CC BY-NC-SA 3.0 | 2026-12-20 |
 | [ProteomicsDB](proteomicsdb.md) | protein expression (filter only) | opt-in | CC BY 2.5 data; service for research purposes | 2026-12-20 |

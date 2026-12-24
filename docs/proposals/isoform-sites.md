@@ -1,7 +1,10 @@
 # Isoform sites by sequence window (W-3)
 
-**Status: proposal, nothing is implemented.** It adds a `status` and two columns to `ptmweave map`, which phoskintime
-and ptmcurve refuse until they add them. It starts once both have agreed.
+**Status: built, opt-in** (2026-12-24, not released). The owner asked for it on 2026-12-24 and decided the two open
+points: two rows with one id are settled in `map` (a canonical row keeps its id; isoform rows that share one with no
+canonical row are none mapped), and an optional `peptide` column must occur in the canonical sequence. The isoform
+sequences are UniProt's (`uniprot_isoforms`). What was built: [identifiers](../identifiers.md#sites-on-isoforms-by-sequence-window-opt-in).
+phoskintime and ptmcurve refuse the new status until they add it. The plan below is kept as it was written.
 
 ## The problem
 

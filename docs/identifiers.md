@@ -55,6 +55,50 @@ One output row per input row, in order:
 - `isoform` is a site on any numbered isoform, `-1` included.
 - `unknown` covers everything else: a name not in the table, a missing or unknown PTM, a site without a position.
 
+## Sites on isoforms, by sequence window (opt-in)
+
+```bash
+ptmweave fetch uniprot_isoforms                               # once: UniProt's isoform sequences, about 12 MB
+ptmweave map entities.csv --isoforms window -o idmap.csv      # or pw.map(entities, isoforms="window")
+```
+
+Without `--isoforms` nothing on this page changes. With it, a site on a numbered isoform (`ACC-n`, `-1` included) is
+mapped when it can be placed on the canonical sequence without doubt:
+
+1. Its residue must be the residue at that position of the isoform's sequence. That sequence is the isoform's own, or
+   the canonical sequence when UniProt displays that isoform (for 481 human entries the displayed isoform is not `-1`).
+2. The 15 residues centred on the site (padded with `-` at the ends) must occur **exactly once** in the canonical
+   sequence. The site then gets the id at that position, with the status **`mapped_from_isoform`**.
+3. If the input has a `peptide` column (read only with this option; several peptides separated by `;`, modified
+   residues in any case), **every** peptide of the row must also occur in the canonical sequence. Otherwise the
+   peptide may be from the isoform only, and the site is not mapped. A row with an empty `peptide` is not mapped.
+4. **Two rows, one id.** Usable ids stay unique. A row measured on the canonical sequence keeps its id, and an isoform
+   row whose window reaches it is not mapped. Isoform rows that reach one id with no canonical row are none mapped,
+   because none of them can be chosen. The same isoform site given twice is one site. (Owner's decision,
+   2026-12-24.)
+
+Every other isoform site keeps the status `isoform`, and its reason says why: the window does not occur or occurs
+more than once, the residue is not on the isoform, UniProt has no sequence for the isoform, a peptide is not in the
+canonical sequence, or another row has the id. The canonical sequences must be the same in the mapping table and in
+UniProt's isoform table; if they differ (another release), the site is not mapped.
+
+The output has two more columns, only with the option:
+
+| column | meaning |
+|---|---|
+| `source_accession` | the isoform as given (`P04637-2`), on every row that names one, mapped or not |
+| `source_position` | the site's position on that isoform, as given |
+
+On a `mapped_from_isoform` row, `id`, `accession` and `position` are the canonical ones. **`build` does not use this
+option**: its input sites on isoforms stay in `unmapped`. A tool that accepts only the statuses above refuses a table
+with `mapped_from_isoform` until it adds that status (phoskintime and ptmcurve, as of 2026-12-24).
+
+**On real data** (PXD054441, 25,098 phospho sites, 10,085 of them on isoforms; UniProt 2026_04; 2026-12-24): 9,489
+sites get `mapped_from_isoform`. Of the 596 that stay `isoform`, 458 have a window that does not occur in the canonical
+sequence, 83 reach an id of another row (25 a canonical row's, 58 only other isoform rows'), 46 have a residue that is
+not on the isoform, 3 a window that repeats and 6 no isoform sequence. With the dataset's peptides, 9,427 are mapped. For
+94.6 % of the sites on isoforms other than `-1`, every peptide also occurs in the canonical sequence.
+
 ## Unmapped, with reasons
 
 An input row is not used, and is listed in the manifest's `unmapped` with its reason, when:
