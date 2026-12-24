@@ -3,6 +3,8 @@ All notable changes are listed here, newest first.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-24
+
 ### Added
 - `ptmweave map --isoforms window` (`pw.map(..., isoforms="window")`, opt-in, #12): a site on a numbered isoform
   (`ACC-1` included) gets the canonical id when its 15-residue window occurs exactly once in the canonical sequence,

@@ -32,5 +32,5 @@ identifiers:
     description: "ptmweave 0.4.0 (Zenodo)"
 repository-code: "https://github.com/bibymaths/ptmweave"
 license: BSD-3-Clause
-version: 0.4.0
+version: 0.5.0
 date-released: 2026-12-24
