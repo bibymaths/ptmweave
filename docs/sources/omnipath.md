@@ -98,6 +98,29 @@ a published model), build with `edge_resources=True` (`--edge-resources`): `net.
 resources behind each edge, after the licence mode and the exclusions above. It is written beside the network as
 `edge_resources.parquet` (see [format](../format.md#optional-edge_resourcesparquet)).
 
+### An evidence threshold: `min_curated_resources`
+
+There is no threshold by default. `min_curated_resources=N` keeps an edge only if at least N of its resources are
+primary and curated:
+
+- **primary:** the name has no `_`. This is the OmniPath Python client's own rule for `n_primary_sources` (version
+  1.0.12, `omnipath/_core/requests/_utils.py`). It leaves out derived resources such as `SIGNOR_ProtMapper` or
+  `ExTRI_CollecTRI`.
+- **curated:** the resource's `evidence_class` is curated, so MIMP (a prediction) and PhosphoNetworks
+  (high-throughput) do not count. The client's `n_primary_sources` counts MIMP; this option does not.
+
+It counts the resources kept after the licence mode and the exclusions, and it applies to every OmniPath dataset of
+the build (enzyme-substrate, CollecTRI and the interaction layer), so it can also remove `tf->gene` edges.
+
+```bash
+ptmweave build entities.csv --sources omnipath --tf-sites --option omnipath.min_curated_resources=2 -o network/
+```
+
+Measured on the human `enzsub` table downloaded 2026-12-24, phosphorylation rows on CollecTRI TFs: 8,249 rows on
+3,006 TF sites with no threshold; `n_sources >= 2` 5,729 rows on 2,142 sites; `n_primary_sources >= 2` (client's rule)
+3,180 rows on 1,742 sites; the same without MIMP and PhosphoNetworks 2,982 rows on 1,674 sites; at least two references
+2,547 rows on 1,202 sites. These are counts of raw rows before ptmweave maps them.
+
 ## How it is fetched
 
 `ptmweave fetch omnipath` (or `omnipath.fetch(cache, datasets=...)`) downloads, with `requests`, into the cache folder

@@ -66,7 +66,7 @@ def source_meta(name: str, cache=None, **override) -> dict:
 
 _OPTION_NAMES = {
     "uniprot": (),
-    "omnipath": ("datasets", "licence", "complexes", "exclude_no_redistribution"),
+    "omnipath": ("datasets", "licence", "complexes", "exclude_no_redistribution", "min_curated_resources"),
     "ptmcode": ("files", "include_propagated"),
     "dbptm": ("types",),
     "kinet": ("include_unlicensed",),

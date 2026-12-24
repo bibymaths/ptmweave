@@ -56,6 +56,12 @@ net.summary()
   [`score_kind`](format.md#what-a-score-means-score_kind).
 - **`expressed_in="liver"`** keeps an added regulator only if ProteomicsDB reports it in that tissue or cell line.
   ProteomicsDB is opt-in and non-commercial.
+- **`tf_sites=True`** (`--tf-sites`) also adds the kinases of the TFs' sites: every `enzyme->site` edge into a site of
+  a TF of the network (the source of a `tf->gene` edge). The filters above apply to them, `expressed_in` included, and
+  `manifest["tf_sites"]` lists the TFs, the sites and the edges left out. Off by default.
+- **No evidence threshold by default.** To choose one: `min_evidence`, `min_score={"omnipath": 2}` (at least two
+  references), or OmniPath's option `min_curated_resources`
+  ([OmniPath](sources/omnipath.md#an-evidence-threshold-min_curated_resources)).
 
 Non-commercial sources are used only when you name them, for example `sources=["omnipath", "ptmcode"]`. The build
 then warns and records it in the manifest's licence summary.

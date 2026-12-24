@@ -111,7 +111,8 @@ def cmd_build(args) -> int:
         net = build(args.entities, sources=args.sources.split(",") if args.sources else None,
                     min_evidence=args.min_evidence, expand=args.expand, min_score=min_score,
                     expressed_in=args.expressed_in, mapping=args.mapping, cache=args.cache, offline=args.offline,
-                    use_index=not args.no_index, edge_resources=args.edge_resources, context=_context(args),
+                    use_index=not args.no_index, edge_resources=args.edge_resources, tf_sites=args.tf_sites,
+                    context=_context(args),
                     source_options=_source_options(args.option))
     for w in caught:
         print(f"warning: {w.message}", file=sys.stderr)
@@ -230,6 +231,8 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--csv", action="store_true", help="also write nodes.csv and edges.csv")
     p.add_argument("--edge-resources", action="store_true",
                    help="also write edge_resources.parquet: the resources behind each edge (OmniPath names them)")
+    p.add_argument("--tf-sites", action="store_true",
+                   help="also add the kinases of the sites of the network's TFs (enzyme->site edges)")
     g = p.add_argument_group("context (ptmlink; makes the network format 2; no defaults)")
     g.add_argument("--context-rwr", metavar="RESTART,TOL,MAX_ITER", help="random walk with restart parameters")
     g.add_argument("--context-omnipath", action="store_true", help="walk on the whole OmniPath protein-protein layer")

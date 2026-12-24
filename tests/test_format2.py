@@ -180,3 +180,12 @@ def test_the_command_line(cache, tmp_path, capsys):
     assert main(["check", str(tmp_path / "n")]) == 0
     assert "valid ptmweave-network/2" in capsys.readouterr().out
     assert main(["licences", str(tmp_path / "n")]) == 0
+
+
+def test_context_and_tf_sites_together(cache, tmp_path):
+    net = build(ENTITIES, sources=["omnipath", "kinase_library"], cache=cache, mapping=table(), expand="upstream:1",
+                source_options=KL, tf_sites=True, context={"rwr": RWR, "omnipath": True})
+    assert net.format == FORMAT_2 and "tf_sites" in net.manifest and "context" in net.manifest
+    assert net.manifest["tf_sites"]["not_searched"] == {"kinase_library": "it scores only the sites it is given"}
+    assert net.edges.loc[net.edges["source_db"] != "kinase_library", CONTEXT_COLUMNS].isna().all().all()
+    assert pw.check(net.write(tmp_path / "n")) == []

@@ -7,8 +7,14 @@ All notable changes are listed here, newest first.
 - **Breaking:** `build` rejects unknown entity columns, unknown connector options and `source_options` for sources
   not in the build. `fetch` also rejects unknown connector options. Previously these were silently ignored; errors
   now name the misspelt field and list the known fields or options.
-- `read` and `check` reject extra node or edge columns instead of silently dropping them. Network format remains v1.
+- `read` and `check` reject extra node or edge columns instead of silently dropping them. Format 1 itself is unchanged.
 ### Added
+- `build(..., tf_sites=True)` (`ptmweave build --tf-sites`) adds the kinases of the TFs' sites: the `enzyme->site`
+  edges into the sites of the network's TFs, with the build's filters; `manifest["tf_sites"]` says which TFs and sites
+  got edges and how many edges the filters left out (#22, phoskintime#87). Opt-in; uses the existing edge type and
+  `source_db`.
+- OmniPath option `min_curated_resources=N`: keep an edge only if at least N of its resources are primary (no `_` in
+  the name) and curated. No threshold by default (#22).
 - **Network format 2** (`ptmweave-network/2`), written only by `build(..., context={...})` (`--context-*` flags):
   format 1 plus five edge columns of ptmlink's context (`context_omnipath`, `context_omnipath_dc`, `context_string`,
   `context_string_dc`, `gate`) and a manifest `context` block (#15, owner's decision of 2026-12-24). The walk
