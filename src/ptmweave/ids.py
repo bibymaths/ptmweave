@@ -44,6 +44,42 @@ ISOFORM = re.compile(r"^(?P<acc>.+)-(?P<iso>\d+)$")
 SITE_TEXT = re.compile(r"^(?P<residue>[A-Z])(?P<position>\d+)$")
 
 
+RULES_FORMAT = "ptmweave-id-rules/1"
+
+
+def rules() -> dict:
+    """The identifier rules of this version as plain data: what ``schema/id-rules-v1.json`` holds. Other tools test
+    their own copy of the rules against that file. The patterns use only syntax common to Python, Rust and
+    JavaScript regular expressions (no named groups)."""
+    return {
+        "format": RULES_FORMAT,
+        "protein_id": "the UniProt accession of the canonical isoform, e.g. P04637",
+        "accession": {
+            "pattern": ACCESSION.pattern,
+            "rule": "a text of this shape is an accession if it is in the mapping table, or if it is not a gene symbol "
+                    "or synonym there; otherwise it is looked up as a gene (R3HDM1, P2RY12, H2BC11)",
+        },
+        "isoform": {
+            "pattern": "^(.+)-([0-9]+)$",
+            "groups": ["accession", "isoform number"],
+            "rule": "a protein ACC-n is the protein ACC; a site on ACC-n, ACC-1 included, is not mapped (status "
+                    "isoform): its position may not be on the canonical sequence",
+        },
+        "site_id": {
+            "template": "{uniprot}-{residue}-{position}-{ptm}",
+            "pattern": "^([^-]*)-([" + "".join(sorted(RESIDUES)) + "])-([0-9]+)-("
+                       + "|".join(sorted(PTM_ALIASES)) + ")$",
+            "groups": ["uniprot", "residue", "position", "ptm"],
+            "example": "P04637-S-15-phospho",
+        },
+        "residues": "".join(sorted(RESIDUES)),
+        "ptm": {
+            "rule": "a spelling is compared lower-cased, with surrounding space removed",
+            "names": {name: list(aliases) for name, aliases in PTM_ALIASES.items()},
+        },
+    }
+
+
 def ptm_name(text) -> str | None:
     """The canonical PTM name for a source's spelling, or None if it is not known."""
     if text is None or (isinstance(text, float) and pd.isna(text)):

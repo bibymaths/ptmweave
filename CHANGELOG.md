@@ -3,6 +3,10 @@ All notable changes are listed here, newest first.
 
 ## [Unreleased]
 
+### Added
+- The identifier rules as a data file, `schema/id-rules-v1.json` (also in the package; `ptmweave.ids.rules()`), so
+  that other tools can test their copy of the rules against it (#14). The release check keeps its two copies equal.
+
 ### Fixed
 - Gene symbols that have the shape of a UniProt accession (R3HDM1, P2RY12, H2BC11 and others) map to their gene
   instead of being reported as an unknown accession (#19). In the reviewed human UniProt table cached on 2026-12-20,

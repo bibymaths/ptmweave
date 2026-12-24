@@ -5,7 +5,7 @@ Run by .github/workflows/release.yml before anything is built or published, and 
 - CHANGELOG.md has a section "## [X.Y.Z] - YYYY-MM-DD" with a real date, and CITATION.cff the same date-released;
 - release-notes/vX.Y.Z.md exists and has no placeholder left;
 - every dependency comes from a package index (PyPI refuses a git or URL dependency);
-- schema/network-v1.schema.json is the same file as the one inside the package.
+- schema/network-v1.schema.json and schema/id-rules-v1.json are the same files as the ones inside the package.
 `--consistency` (no tag) checks only that the versions agree and the schema copies are equal; CI runs it on every push.
 Standard library only."""
 from __future__ import annotations
@@ -19,6 +19,7 @@ from pathlib import Path
 
 PLACEHOLDERS = ("RELEASE-DATE", "TODO", "TBD")
 SCHEMAS = ("schema/network-v1.schema.json", "src/ptmweave/schema/network-v1.schema.json")
+COPIES = (SCHEMAS, ("schema/id-rules-v1.json", "src/ptmweave/schema/id-rules-v1.json"))
 
 
 def _cff(text: str, key: str) -> str | None:
@@ -39,11 +40,12 @@ def consistency(root: Path) -> list[str]:
     found = versions(root)
     if len(set(found.values())) != 1:
         out.append("versions disagree: " + ", ".join(f"{k} {v!r}" for k, v in found.items()))
-    a, b = (root / p for p in SCHEMAS)
-    if not a.exists() and not b.exists():
-        return out
-    if not a.is_file() or not b.is_file() or a.read_bytes() != b.read_bytes():
-        out.append(f"{SCHEMAS[0]} and {SCHEMAS[1]} must be identical")
+    for pair in COPIES:
+        a, b = (root / p for p in pair)
+        if not a.exists() and not b.exists():
+            continue
+        if not a.is_file() or not b.is_file() or a.read_bytes() != b.read_bytes():
+            out.append(f"{pair[0]} and {pair[1]} must be identical")
     return out
 
 
